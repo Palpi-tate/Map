@@ -1,0 +1,2737 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>城市生长季 · 城市地理学互动小游戏</title>
+<style>
+:root{
+  --grass:#7ec850; --grass-d:#5aa62f; --grass-l:#9ade5f;
+  --dirt:#c8a26b; --dirt-d:#a07c4c;
+  --wood:#c98b4b; --wood-d:#7a4a24; --wood-l:#e6b074;
+  --paper:#f8e6bf; --paper-d:#e3c592;
+  --ink:#48331f; --accent:#e2574c; --blue:#3a86ff;
+  --gold:#ffcf5c; --gold-d:#b8802f; --ok:#3fa64a; --bad:#d83b30;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:#241a12;
+  font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif;
+  font-weight:700;color:var(--ink);overflow:hidden;
+}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+/* 地图/关卡画布按真实像素绘制，关闭像素缩放以保证文字清晰 */
+#worldCanvas,#lvCanvas{image-rendering:auto}
+
+.panel{background:var(--paper);border:4px solid var(--wood-d);
+  box-shadow:0 0 0 4px var(--wood),8px 8px 0 rgba(50,30,10,.35);position:relative}
+.btn{font:inherit;font-size:16px;letter-spacing:.5px;cursor:pointer;color:#4a3421;
+  background:var(--gold);border:4px solid var(--wood-d);
+  box-shadow:inset 0 4px 0 rgba(255,255,255,.45),inset 0 -4px 0 rgba(0,0,0,.12),
+             0 6px 0 var(--gold-d),0 6px 0 4px var(--wood-d);
+  padding:9px 18px;border-radius:0;transition:transform .06s linear,box-shadow .06s linear;user-select:none}
+.btn:hover{filter:brightness(1.05)}
+.btn:active{transform:translateY(6px);box-shadow:inset 0 4px 0 rgba(255,255,255,.45),inset 0 -4px 0 rgba(0,0,0,.12),0 0 0 var(--gold-d),0 0 0 4px var(--wood-d)}
+.btn.ghost{background:var(--paper);box-shadow:inset 0 4px 0 rgba(255,255,255,.5),0 6px 0 var(--paper-d),0 6px 0 4px var(--wood-d)}
+.btn.sm{font-size:14px;padding:6px 12px;box-shadow:inset 0 3px 0 rgba(255,255,255,.45),0 4px 0 var(--gold-d),0 4px 0 3px var(--wood-d)}
+.btn:disabled{filter:grayscale(.7) brightness(.95);cursor:default}
+
+#app{position:fixed;inset:0}
+.screen{position:absolute;inset:0;display:none;flex-direction:column}
+.screen.on{display:flex}
+
+/* ---------------- 封面 ---------------- */
+#cover{background:#0e1a24}
+#coverCanvas{position:absolute;inset:0;width:100%;height:100%}
+.cover-ui{position:relative;z-index:5;margin:auto;display:flex;flex-direction:column;align-items:center;width:100%;padding:0 20px;pointer-events:none}
+.cover-ui .title-sign,.cover-ui .cover-btns{pointer-events:auto}
+.title-sign{background:var(--wood);border:6px solid var(--wood-d);
+  box-shadow:0 0 0 6px var(--wood-l),0 0 0 12px var(--wood-d),0 14px 0 rgba(0,0,0,.3);
+  padding:16px 44px 20px;text-align:center;position:relative;transform:rotate(-1.2deg)}
+.title-sign::before,.title-sign::after{content:"";position:absolute;width:10px;height:10px;background:var(--wood-d)}
+.title-sign::before{left:8px;top:8px}.title-sign::after{right:8px;top:8px}
+.title-sign h1{font-size:clamp(28px,6vw,58px);letter-spacing:.14em;color:#fff8e7;
+  text-shadow:0 4px 0 #8a5a2b,0 8px 0 rgba(0,0,0,.25);-webkit-text-stroke:2px #6b421f;padding-left:.14em}
+.title-sign p{margin-top:6px;font-size:clamp(11px,1.4vw,15px);color:#ffe9c4;letter-spacing:.28em}
+.cover-btns{margin-top:32px;display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.cover-tip{margin-top:20px;font-size:13px;color:#fff4d8;letter-spacing:.1em;
+  background:rgba(30,18,8,.55);padding:7px 14px;border:3px solid rgba(122,74,36,.9)}
+
+/* ---------------- 世界地图 ---------------- */
+#world{background:linear-gradient(180deg,#1b2a33,#2a1e14)}
+.wbar{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--wood);
+  border-bottom:5px solid var(--wood-d);box-shadow:0 4px 0 rgba(0,0,0,.25);z-index:20;flex-wrap:wrap}
+.wbar .tagtitle{background:var(--paper);border:3px solid var(--wood-d);padding:5px 12px;font-size:15px;
+  box-shadow:inset 0 -3px 0 var(--paper-d)}
+.wbar .sub{color:#ffe9c4;font-size:13px;letter-spacing:.1em}
+.spacer{flex:1}
+.iconbtn{font:inherit;font-size:14px;cursor:pointer;padding:6px 13px;background:var(--paper);
+  border:3px solid var(--wood-d);box-shadow:inset 0 -3px 0 var(--paper-d),0 4px 0 rgba(0,0,0,.25)}
+.iconbtn:active{transform:translateY(3px);box-shadow:inset 0 -3px 0 var(--paper-d)}
+.iconbtn .dot{display:inline-block;width:8px;height:8px;background:var(--accent);margin-left:6px;vertical-align:2px}
+.wstage{flex:1;display:flex;align-items:center;justify-content:center;padding:10px;min-height:0;position:relative}
+#worldCanvas{box-shadow:0 0 0 6px var(--wood-d),0 0 0 12px var(--wood),0 18px 0 rgba(0,0,0,.3);cursor:pointer}
+.whint{text-align:center;font-size:13px;color:#fff0d0;opacity:.9;padding:0 16px 12px;letter-spacing:.06em}
+
+/* ---------------- 关卡 ---------------- */
+#level{background:linear-gradient(180deg,#1b2a33,#2a1e14)}
+.hud{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 14px;background:var(--wood);
+  border-bottom:5px solid var(--wood-d);box-shadow:0 4px 0 rgba(0,0,0,.25);z-index:20;position:relative}
+.hud .season{background:var(--paper);border:3px solid var(--wood-d);padding:4px 11px;font-size:14px;
+  box-shadow:inset 0 -3px 0 var(--paper-d)}
+.pips{display:flex;gap:4px}
+.pip{width:13px;height:13px;background:var(--paper-d);border:2px solid var(--wood-d)}
+.pip.done{background:var(--ok)}
+.pip.now{background:var(--gold)}
+.hud .lvname{font-size:16px;color:#fff4d8;letter-spacing:.1em;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.stagewrap{flex:1;display:flex;align-items:center;justify-content:center;position:relative;padding:12px;min-height:0}
+#lvCanvas{box-shadow:0 0 0 6px var(--wood-d),0 0 0 12px var(--wood),0 18px 0 rgba(0,0,0,.3);touch-action:none}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  pointer-events:none;padding:16px}
+.overlay>*{pointer-events:auto}
+.tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:center;padding:8px 14px 14px}
+.tool{font:inherit;font-size:14px;cursor:pointer;padding:8px 14px;background:var(--paper);
+  border:4px solid var(--wood-d);color:var(--ink);
+  box-shadow:inset 0 -4px 0 var(--paper-d),0 5px 0 rgba(0,0,0,.28);display:flex;align-items:center;gap:7px}
+.tool .sw{width:13px;height:13px;border:2px solid var(--wood-d)}
+.tool.act{background:#fff4cf;box-shadow:inset 0 -4px 0 #f2d98d,0 5px 0 rgba(0,0,0,.28),0 0 0 3px var(--gold)}
+.tool:active{transform:translateY(4px);box-shadow:inset 0 -4px 0 var(--paper-d)}
+.tool.go{background:#b8e986;box-shadow:inset 0 -4px 0 #9bd066,0 5px 0 rgba(0,0,0,.28)}
+.tool:disabled{filter:grayscale(.75);cursor:default}
+.hintbar{text-align:center;font-size:13px;color:#fff0d0;opacity:.88;padding:0 16px 10px;letter-spacing:.06em;line-height:1.6}
+
+/* 对话框 */
+.dialog{position:absolute;left:50%;bottom:14px;transform:translateX(-50%) translateY(20px);
+  width:min(720px,calc(100% - 32px));display:flex;gap:12px;padding:12px 16px;
+  background:var(--paper);border:5px solid var(--wood-d);box-shadow:0 0 0 5px var(--wood),0 10px 0 rgba(0,0,0,.35);
+  opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:30}
+.dialog.on{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto;cursor:pointer}
+.avatar{flex:0 0 58px;width:58px;height:58px;background:#bfe6ff;border:4px solid var(--wood-d);box-shadow:inset 0 0 0 3px #fff}
+.dname{font-size:12px;color:#8a5a2b;letter-spacing:.14em;margin-bottom:2px}
+.dtext{flex:1;font-size:14.5px;line-height:1.7;letter-spacing:.03em;min-height:44px}
+.dnext{position:absolute;right:12px;bottom:6px;font-size:11px;color:#8a5a2b;animation:bob 1s infinite steps(2)}
+@keyframes bob{50%{transform:translateY(-3px)}}
+
+/* 笔记板 */
+.notes{position:fixed;top:0;right:0;height:100%;width:min(360px,88vw);background:var(--paper);
+  border-left:6px solid var(--wood-d);box-shadow:-8px 0 0 rgba(0,0,0,.28);
+  transform:translateX(103%);transition:transform .22s cubic-bezier(.2,.9,.3,1.2);z-index:70;display:flex;flex-direction:column}
+.notes.on{transform:translateX(0)}
+@media (min-width:900px){
+  body.notes-open #level,body.notes-open #world{right:min(360px,88vw)}
+}
+.notes h2{font-size:15px;letter-spacing:.16em;padding:13px 16px;background:var(--wood);color:#fff4d8;
+  border-bottom:4px solid var(--wood-d);display:flex;justify-content:space-between;align-items:center}
+.notes .body{padding:14px 16px;overflow:auto;font-size:13.5px;line-height:1.85}
+.notes .body h3{font-size:14px;color:#8a5a2b;margin:13px 0 5px;letter-spacing:.1em;
+  border-left:5px solid var(--accent);padding-left:9px}
+.notes .body h3:first-child{margin-top:0}
+.notes .body ul{margin-left:17px}
+.notes .body li{margin:3px 0}
+.notes .k{background:#fff;border:3px solid var(--paper-d);padding:9px 11px;margin:9px 0;font-size:13.5px;line-height:1.7}
+.notes .k b{color:var(--accent)}
+.notes .tag{display:inline-block;font-size:11px;letter-spacing:.12em;padding:2px 8px;background:var(--wood-d);color:#ffe9c4;margin-bottom:5px}
+.notes .fx{font-family:Consolas,monospace;background:#5a4530;color:#ffe9b0;padding:7px 9px;margin:7px 0;
+  font-size:13px;letter-spacing:.02em;overflow-x:auto}
+.closebtn{font:inherit;font-size:15px;cursor:pointer;background:transparent;border:0;color:#fff4d8;padding:2px 6px}
+
+/* 结算 / 讲评 */
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+  background:rgba(20,12,6,.66);z-index:90;padding:16px}
+.modal.on{display:flex}
+.modal .card{width:min(560px,96vw);max-height:92vh;overflow:auto;padding:22px 22px 18px;text-align:center}
+.modal h2{font-size:23px;letter-spacing:.14em;color:#8a5a2b;margin-bottom:2px}
+.stars{font-size:34px;letter-spacing:.1em;color:var(--gold);margin:4px 0 8px;text-shadow:0 4px 0 #b8802f}
+.stars .off{color:#d9c5a0;text-shadow:none}
+.modal .line{font-size:14px;line-height:1.75;color:#5a4227;margin-bottom:12px}
+.diag{text-align:left;margin:0 0 14px;display:flex;flex-direction:column;gap:7px}
+.diag .d{font-size:13.5px;line-height:1.7;padding:9px 11px 9px 34px;position:relative;background:#fff;
+  border:3px solid var(--paper-d);letter-spacing:.02em}
+.diag .d::before{position:absolute;left:10px;top:9px;font-size:15px}
+.diag .d.ok{border-color:#b9e0b9;background:#f2fbf2}
+.diag .d.ok::before{content:"✔";color:var(--ok)}
+.diag .d.bad{border-color:#f0bdb8;background:#fdf3f2}
+.diag .d.bad::before{content:"✕";color:var(--bad)}
+.diag .d.info::before{content:"✦";color:var(--gold-d)}
+.diag .d b{color:#8a5a2b}
+.kcard{background:#fff;border:4px dashed var(--wood-d);padding:13px 15px;text-align:left;
+  font-size:13.5px;line-height:1.75;margin-bottom:16px;position:relative}
+.kcard .tag{position:absolute;top:-11px;left:12px;background:var(--accent);color:#fff;
+  font-size:11px;letter-spacing:.14em;padding:2px 8px}
+.kcard b{color:var(--accent)}
+
+/* 关卡专用控件 */
+.shape{background:var(--paper);border:5px solid var(--wood-d);box-shadow:0 0 0 5px var(--wood),0 12px 0 rgba(0,0,0,.35);padding:16px}
+.pickgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.pick{font:inherit;font-size:13.5px;text-align:left;cursor:pointer;padding:10px 12px;background:#fff;
+  border:3px solid var(--paper-d);color:#4a3421;line-height:1.5;transition:.12s}
+.pick:hover{border-color:var(--wood)}
+.pick.sel{background:#fff4cf;border-color:var(--gold-d);box-shadow:0 0 0 3px var(--gold)}
+.pick.ok{background:#eefaee;border-color:var(--ok)}
+.pick.bad{background:#fdeeee;border-color:var(--bad)}
+.center{display:flex;flex-direction:column;align-items:center;gap:10px}
+.qtitle{font-size:15px;letter-spacing:.06em;color:#8a5a2b;margin-bottom:4px}
+.slider{width:100%;-webkit-appearance:none;height:14px;background:var(--paper-d);
+  border:3px solid var(--wood-d);outline:none}
+.slider::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:26px;background:var(--gold);
+  border:3px solid var(--wood-d);cursor:pointer;box-shadow:inset 0 -4px 0 var(--gold-d)}
+.slider::-moz-range-thumb{width:20px;height:26px;background:var(--gold);border:3px solid var(--wood-d);cursor:pointer;border-radius:0}
+.srow{display:flex;align-items:center;gap:10px;font-size:13px;width:100%}
+.srow span{flex:0 0 62px;color:#8a5a2b}
+.srow em{font-style:normal;flex:0 0 62px;text-align:right;font-family:Consolas,monospace}
+.cardbox{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.order{font-size:20px;letter-spacing:.06em;padding:16px 26px;background:#fff;border:4px solid var(--wood-d);
+  box-shadow:0 0 0 4px var(--wood);min-width:200px}
+.order small{display:block;font-size:12px;color:#8a5a2b;letter-spacing:.06em;margin-top:4px}
+.twobtn{display:flex;gap:14px}
+.fb{font-size:13.5px;line-height:1.7;padding:9px 12px;border:3px solid;max-width:420px}
+.fb.ok{background:#eefaee;border-color:#9bd066;color:#2f7a35}
+.fb.bad{background:#fdeeee;border-color:#e8a49d;color:#a8342a}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 封面 -->
+  <section class="screen on" id="cover">
+    <canvas id="coverCanvas"></canvas>
+    <div class="cover-ui">
+      <div class="title-sign"><h1>城市生长季</h1><p>CITY　GROWTH　SEASON</p></div>
+      <div class="cover-btns">
+        <button class="btn" id="btnStart">开始经营</button>
+        <button class="btn ghost" id="btnHelp">玩法说明</button>
+        <button class="btn ghost" id="btnCodex">知识图鉴</button>
+        <button class="btn ghost" id="btnAbout">关于</button>
+      </div>
+      <div class="cover-tip">城市地理学 · 七季成长记　｜　试试点一下太阳、云朵、小屋和草地</div>
+    </div>
+  </section>
+
+  <!-- 世界地图 -->
+  <section class="screen" id="world">
+    <div class="wbar">
+      <div class="tagtitle">七季行程</div>
+      <div class="pips" id="wpips"></div>
+      <div class="sub" id="wsub">从这里出发</div>
+      <div class="spacer"></div>
+      <button class="iconbtn" id="btnHelpW">❓ 玩法</button>
+      <button class="iconbtn" id="btnScore">📜 成绩单</button>
+      <button class="iconbtn" id="btnWorldCodex">📖 图鉴</button>
+      <button class="iconbtn" id="btnWorldHome">🏠 封面</button>
+    </div>
+    <div class="wstage"><canvas id="worldCanvas" width="900" height="540"></canvas></div>
+    <div class="whint" id="whint">点击发光的木牌进入本季 · 完成一季后会自动走向下一站</div>
+  </section>
+
+  <!-- 关卡 -->
+  <section class="screen" id="level">
+    <div class="hud">
+      <div class="season" id="seasonLabel">第 1 季 / 7</div>
+      <div class="pips" id="pips"></div>
+      <div class="lvname" id="lvname">画一条城界</div>
+      <div class="spacer"></div>
+      <button class="iconbtn" id="btnNotes">📒 笔记板<span class="dot"></span></button>
+      <button class="iconbtn" id="btnMap">🗺 地图</button>
+    </div>
+    <div class="stagewrap" id="stagewrap">
+      <canvas id="lvCanvas" width="720" height="440"></canvas>
+      <div class="overlay" id="overlay"></div>
+      <div class="dialog" id="dlg">
+        <canvas class="avatar" id="avatar" width="58" height="58"></canvas>
+        <div style="flex:1">
+          <div class="dname" id="dname">老村长</div>
+          <div class="dtext" id="dtext"></div>
+        </div>
+        <div class="dnext">▼ 点击继续</div>
+      </div>
+    </div>
+    <div class="tools" id="tools"></div>
+    <div class="hintbar" id="hintbar"></div>
+  </section>
+</div>
+
+<aside class="notes" id="notes">
+  <h2><span>📒 笔记板</span><button class="closebtn" id="btnCloseNotes">✕</button></h2>
+  <div class="body" id="notesBody"></div>
+</aside>
+
+<div class="modal" id="modal">
+  <div class="card panel">
+    <h2 id="mTitle">第 1 季 · 讲评</h2>
+    <div class="stars" id="mStars"></div>
+    <div class="line" id="mLine"></div>
+    <div class="diag" id="mDiag"></div>
+    <div class="kcard"><span class="tag">解锁知识卡</span><div id="mCard"></div></div>
+    <button class="btn" id="mNext">回到地图</button>
+  </div>
+</div>
+
+<script>
+/* ==========================================================
+   基础工具
+========================================================== */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function px(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+function el(id){return document.getElementById(id)}
+function h(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+
+/* 拖动「小人」用的共享状态 */
+let pDrag=null, lastDragEnd=0;
+function inBox(x,y,bx,by,bw,bh){ return x>=bx && x<=bx+bw && y>=by && y<=by+bh; }
+
+/* ==========================================================
+   游戏状态
+========================================================== */
+const G = {
+  stars: {},          // 季号 -> 星数
+  cur: 0,             // 当前季
+  maxDone: 0,         // 已完成到第几季
+};
+let RUNID = 0;        // 关卡运行代次，用于作废旧定时器
+try{ const s=localStorage.getItem('cgs_v1'); if(s){const o=JSON.parse(s);G.stars=o.stars||{};G.maxDone=o.maxDone||0;} }catch(e){}
+function save(){ try{localStorage.setItem('cgs_v1',JSON.stringify({stars:G.stars,maxDone:G.maxDone}));}catch(e){} }
+
+/* ==========================================================
+   共用像素素材绘制
+========================================================== */
+function tileGrass(c,x,y,T,s){
+  px(c,x,y,T,T,'#7ec850');
+  for(let i=0;i<9;i++){
+    const rx=(s*7919+i*137)%T|0, ry=(s*6151+i*311)%T|0;
+    const col=i%3===0?'#6cbb45':(i%3===1?'#8fd75e':'#79c44d');
+    px(c,x+rx-(rx%4),y+ry-(ry%4),4,3,col);
+  }
+  const gx=x+Math.floor((s%17)/17*T*0.7)+4, gy=y+Math.floor((s%23)/23*T*0.6)+6;
+  px(c,gx,gy,2,4,'#5aa62f'); px(c,gx+3,gy+2,2,3,'#5aa62f');
+}
+function tileWater(c,x,y,T,s,now){
+  px(c,x,y,T,T,'#4a90d9'); px(c,x,y,T,4,'#6fb4ee');
+  const ph=(now/700+s*0.37)%6.283;
+  for(let i=0;i<3;i++){
+    const off=Math.sin(ph+i*2.1)*(T*0.12);
+    px(c,x+T*0.15+off+i*T*0.24, y+T*0.3+i*T*0.22, T*0.26, 3,'rgba(255,255,255,.55)');
+  }
+}
+function tileRoad(c,x,y,T,s){
+  px(c,x,y,T,T,'#c8a26b');
+  for(let i=0;i<7;i++){
+    const rx=(s*5077+i*211)%(T-6)|0, ry=(s*4021+i*173)%(T-4)|0;
+    px(c,x+rx,y+ry,4,3,i%2?'#b8945c':'#d5b47e');
+  }
+}
+function tileHouse(c,x,y,T,s){
+  tileGrass(c,x,y,T,s);
+  const k=T/40, s2=2+Math.floor((s%4))*2;
+  px(c,x+6*k,y+T-9*k,T-12*k,5*k,'rgba(40,60,20,.18)');
+  const w=(22+s2*3)*k*0.9, hh=(16+s2*2)*k*0.9;
+  const hx=x+(T-w)/2, hy=y+T-9*k-hh;
+  px(c,hx,hy,w,hh,'#f0dcc0'); px(c,hx,hy,w,3,'#fbeeda'); px(c,hx,hy+hh-3,w,3,'#c9ab8a');
+  c.fillStyle='#c0504d';
+  c.beginPath();c.moveTo(hx-3*k,hy);c.lineTo(hx+w+3*k,hy);c.lineTo(hx+w-6*k,hy-(8+s2)*k);
+  c.lineTo(hx+6*k,hy-(8+s2)*k);c.closePath();c.fill();
+  px(c,hx+6*k,hy-(8+s2)*k,w-12*k,2,'#d9695f');
+  px(c,hx+w/2-4*k,hy+hh-10*k,8*k,10*k,'#8a5a2b');
+  px(c,hx+4*k,hy+4*k,6*k,6*k,'#ffd166');
+  px(c,hx+w-10*k,hy+4*k,6*k,6*k,'#ffd166');
+}
+function tileTree(c,x,y,T,s){
+  tileGrass(c,x,y,T,s);
+  const k=T/40;
+  px(c,x+13*k,y+30*k,14*k,5*k,'rgba(40,60,20,.20)');
+  px(c,x+18*k,y+22*k,4*k,10*k,'#6b4a2b');
+  px(c,x+12*k,y+12*k,16*k,12*k,'#3f8b3c');
+  px(c,x+8*k,y+16*k,24*k,8*k,'#3f8b3c');
+  px(c,x+14*k,y+8*k,12*k,8*k,'#4fa74a');
+  px(c,x+10*k,y+14*k,10*k,6*k,'#4fa74a');
+  px(c,x+18*k,y+10*k,6*k,5*k,'#69c25f');
+  px(c,x+14*k,y+16*k,4*k,3*k,'#69c25f');
+}
+function tileField(c,x,y,T,s){
+  px(c,x,y,T,T,'#a9834e');
+  for(let i=0;i<T;i+=6){ px(c,x,y+i,T,3, i%12===0?'#8a6236':'#c09a63'); }
+}
+function tilePent(c,x,y,T,s){
+  px(c,x,y,T,T,'#8a8f96');
+  for(let i=0;i<5;i++){ px(c,x+(s*31+i*7)%T,y+(s*17+i*11)%T,4,4,'#a2a8b0'); }
+}
+
+/* 小人物 */
+function drawPerson(c,x,y,scale,dir){
+  const k=scale;
+  px(c,x+3*k,y+0*k,6*k,3*k,'#3c2a18');   // 帽子
+  px(c,x+2*k,y+3*k,8*k,2*k,'#5b3a1e');
+  px(c,x+3*k,y+5*k,6*k,4*k,'#f3cf9f');   // 脸
+  px(c,x+4*k,y+6*k,1*k,1*k,'#2b1d10'); px(c,x+7*k,y+6*k,1*k,1*k,'#2b1d10');
+  px(c,x+2*k,y+9*k,8*k,7*k, dir==='up'?'#5f8f43':'#6f9f4a');  // 身体
+  px(c,x+3*k,y+16*k,3*k,4*k,'#3f5a8a');
+  px(c,x+6*k,y+16*k,3*k,4*k,'#3f5a8a');
+}
+
+/* ==========================================================
+   封面动画
+========================================================== */
+(function coverScene(){
+  const cv=el('coverCanvas'), ctx=cv.getContext('2d');
+  let W=0,Hh=0;
+  function resize(){
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    W=cv.clientWidth; Hh=cv.clientHeight;
+    cv.width=Math.floor(W*dpr); cv.height=Math.floor(Hh*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0); ctx.imageSmoothingEnabled=false;
+  }
+  const clouds=[]; const cr=mulberry32(7);
+  for(let i=0;i<6;i++) clouds.push({x:cr(),y:.05+cr()*.24,s:.7+cr()*.9,v:.0004+cr()*.0009});
+  function hill(y0,amp,step,color,offset){
+    ctx.fillStyle=color;
+    const n=Math.ceil(W/step)+2;
+    for(let i=0;i<n;i++){
+      const t=(i+offset)*0.09;
+      const hh=amp*(0.55+0.45*Math.sin(t)*Math.cos(t*0.47+1.2))+amp*0.35;
+      ctx.fillRect(i*step,y0-hh,step,hh+2);
+    }
+  }
+  function draw(){
+    const now=performance.now();
+    ctx.clearRect(0,0,W,Hh);
+    const g=ctx.createLinearGradient(0,0,0,Hh*0.72);
+    g.addColorStop(0,'#7fc4e8');g.addColorStop(.45,'#b8e2f2');g.addColorStop(1,'#ffe6b0');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,Hh);
+
+    // ---- 太阳 ----
+    const sx=W*0.76, sy=Hh*0.10;
+    LAY.sun={x:sx+32,y:sy+32};
+    const sg=S.sun?Math.max(0,1-(now-S.sun)/1000):0;
+    if(sg>0){
+      for(let i=0;i<3;i++){
+        ctx.beginPath();
+        ctx.arc(sx+32,sy+32, 38+(1-sg)*72+i*12, 0, 6.283);
+        ctx.strokeStyle='rgba(255,236,150,'+(sg*0.5*(1-i*0.28)).toFixed(3)+')';
+        ctx.lineWidth=5; ctx.stroke();
+      }
+      for(let i=0;i<8;i++){
+        const a=i/8*6.283 + now/900;
+        const r=58+Math.sin(now/220+i)*7;
+        sparkle(sx+32+Math.cos(a)*r, sy+32+Math.sin(a)*r, 3+5*sg, sg, '#fff8cf');
+      }
+    }
+    px(ctx,sx,sy,64,64,'#fff3c4'); px(ctx,sx+8,sy+8,48,48,'#ffe27a');
+    px(ctx,sx+16,sy+16,32,32,'#fff6b8');
+
+    // ---- 云 ----
+    clouds.forEach((c,idx)=>{
+      c.x+=c.v; if(c.x>1.15)c.x=-0.2;
+      let sc=1, al=1;
+      if(c.pop){ const e=(now-c.pop)/520; if(e>=1){c.pop=0;} else {sc=1+e*0.4; al=1-e;} }
+      const bx=c.x*W, by=c.y*Hh, s=c.s*7*sc;
+      ctx.globalAlpha=al; ctx.fillStyle='#fff';
+      const blk=(x,y,w,h)=>ctx.fillRect(Math.round(bx+x*s),Math.round(by+y*s),Math.round(w*s),Math.round(h*s));
+      blk(0,1.2,10,2.2);blk(2,.2,6,1.2);blk(7,.8,5,1.6);blk(3.5,1.9,8,1.6);
+      ctx.globalAlpha=1;
+      LAY.cloudPx[idx]={x:bx+3.5*s, y:by+1.8*s, r:4.4*s};
+    });
+
+    // ---- 山与田 ----
+    ctx.save();ctx.globalAlpha=.55;hill(Hh*.60,Hh*.16,26,'#8fc0a9',0);ctx.restore();
+    ctx.save();ctx.globalAlpha=.75;hill(Hh*.66,Hh*.13,20,'#6fa87f',40);ctx.restore();
+    hill(Hh*.72,Hh*.10,16,'#4e8f5e',90);
+    const gy=Hh*.71;
+    px(ctx,0,gy,W,Hh-gy,'#7ec850');
+    for(let y=gy;y<Hh;y+=10) px(ctx,0,y,W,3,'#6fbb45');
+    const rnd=mulberry32(21);
+    for(let i=0;i<26;i++){
+      const yy=gy+(i*i)*0.9+6; if(yy>Hh)break;
+      ctx.globalAlpha=.10+i*.012; ctx.fillStyle=i%2?'#a97c4c':'#8a6236';
+      ctx.fillRect(0,yy,W,4+i*.6);
+    }
+    ctx.globalAlpha=1;
+    for(let i=0;i<160;i++) px(ctx,rnd()*W,Hh*.80+rnd()*(Hh*.2),2,4,'#c8e86a');
+
+    // ---- 草地被拨开 ----
+    S.ripples=S.ripples.filter(r=>now-r.t0<620);
+    S.ripples.forEach(r=>{
+      const t=(now-r.t0)/620, R=8+t*48;
+      for(let i=0;i<12;i++){
+        const a=i/12*6.283;
+        ctx.globalAlpha=(1-t)*0.95;
+        ctx.fillStyle = i%3===0?'#c8e86a':'#5aa62f';
+        ctx.save();
+        ctx.translate(Math.round(r.x+Math.cos(a)*R), Math.round(r.y+Math.sin(a)*R*0.55));
+        ctx.rotate(Math.cos(a)*0.7);
+        ctx.fillRect(-1,-8,3,9);
+        ctx.restore();
+      }
+      ctx.globalAlpha=1;
+    });
+
+    // ---- 小屋（可开门） ----
+    const hx=W*.12, hy=Hh*.735;
+    LAY.house={x:hx-10,y:hy-52,w:76,h:62};
+    px(ctx,hx,hy-30,56,30,'#6b4a2b');
+    px(ctx,hx,hy-30,56,3,'#8a6540');
+    px(ctx,hx-8,hy-38,72,10,'#b8443c');
+    px(ctx,hx+4,hy-48,48,11,'#b8443c');
+    px(ctx,hx+4,hy-37,48,2,'#8f322e');
+    px(ctx,hx+8,hy-26,13,11,'#ffd166');
+    px(ctx,hx+8,hy-26,13,3,'#ffe9a8');
+    let dOpen=0;
+    if(S.door){
+      const e=now-S.door.t0;
+      if(e<300) dOpen=e/300;
+      else if(e<1500) dOpen=1;
+      else if(e<1800) dOpen=1-(e-1500)/300;
+      else { S.door=null; dOpen=0; }
+    }
+    const dx=hx+30, dw=14, dh=19, dy=hy-dh;
+    if(dOpen>0){
+      ctx.globalAlpha=dOpen*0.30; ctx.fillStyle='#ffd166';
+      ctx.beginPath();
+      ctx.moveTo(dx,hy); ctx.lineTo(dx+dw,hy);
+      ctx.lineTo(dx+dw+30*dOpen,hy+16); ctx.lineTo(dx-30*dOpen,hy+16);
+      ctx.closePath(); ctx.fill(); ctx.globalAlpha=1;
+      px(ctx,dx,dy,dw,dh,'#ffcf5c');
+      px(ctx,dx+2,dy+5,dw-4,9,'#8a5a2b');
+      px(ctx,dx-3,dy,3,dh,'#a5764a');
+    }else{
+      px(ctx,dx,dy,dw,dh,'#8a5a2b');
+      px(ctx,dx+1,dy+1,dw-2,dh-2,'#7a4a24');
+      px(ctx,dx+dw-4,dy+9,2,2,'#ffd166');
+    }
+
+    // ---- 云屑 ----
+    S.puffs=S.puffs.filter(p=>now-p.t0<800);
+    S.puffs.forEach(p=>{
+      const t=(now-p.t0)/800;
+      p.x+=p.vx; p.y+=p.vy; p.vy+=0.015;
+      ctx.globalAlpha=(1-t)*0.95; ctx.fillStyle='#fff';
+      const sz=Math.round(6*(1-t)+3);
+      ctx.fillRect(Math.round(p.x),Math.round(p.y),sz,sz);
+      ctx.globalAlpha=1;
+    });
+
+    // ---- 提示木牌 ----
+    if(S.toast){
+      const e=now-S.toast.t0;
+      if(e>1900) S.toast=null;
+      else{
+        ctx.globalAlpha = e<1400?1:(1-(e-1400)/500);
+        ctx.font='bold 14px "Microsoft YaHei",sans-serif';
+        const tw=ctx.measureText(S.toast.text).width+22;
+        const tx=Math.max(6,Math.min(W-tw-6, S.toast.x-tw/2));
+        const ty=Math.max(6, S.toast.y-38);
+        px(ctx,tx,ty,tw,26,'#7a4a24');
+        px(ctx,tx+2,ty+2,tw-4,22,'#f8e6bf');
+        ctx.fillStyle='#4a3421'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillText(S.toast.text, tx+tw/2, ty+14);
+        ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+        ctx.globalAlpha=1;
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  /* ---- 交互状态 ---- */
+  const S={sun:0, door:null, ripples:[], puffs:[], toast:null};
+  const LAY={sun:{x:0,y:0}, house:{x:0,y:0}, cloudPx:[]};
+  function sparkle(x,y,r,alpha,col){
+    ctx.globalAlpha=alpha; ctx.fillStyle=col;
+    ctx.fillRect(Math.round(x-r),Math.round(y-1.5),Math.round(2*r),3);
+    ctx.fillRect(Math.round(x-1.5),Math.round(y-r),3,Math.round(2*r));
+    ctx.globalAlpha=1;
+  }
+  function toast(text,x,y){ S.toast={text:text,x:x,y:y,t0:performance.now()}; }
+  cv.addEventListener('click',ev=>{
+    const r=cv.getBoundingClientRect();
+    const x=ev.clientX-r.left, y=ev.clientY-r.top, now=performance.now();
+    // 太阳
+    if(Math.hypot(x-LAY.sun.x,y-LAY.sun.y)<56){
+      S.sun=now; toast('阳光正好，暖洋洋的',x,y); return;
+    }
+    // 小屋
+    if(x>=LAY.house.x&&x<=LAY.house.x+LAY.house.w&&y>=LAY.house.y&&y<=LAY.house.y+LAY.house.h){
+      S.door={t0:now}; toast('门开了——屋里在生火做饭',x,y); return;
+    }
+    // 云
+    for(let i=0;i<clouds.length;i++){
+      const p=LAY.cloudPx[i]; if(!p) continue;
+      if(Math.hypot(x-p.x,y-p.y)<p.r){
+        clouds[i].pop=now;
+        for(let k=0;k<8;k++) S.puffs.push({x:x,y:y,vx:(Math.random()-.5)*2.4,vy:-Math.random()*1.7-0.3,t0:now});
+        toast('云被戳散了',x,y); return;
+      }
+    }
+    // 草地
+    if(y>Hh*0.70){
+      S.ripples.push({x:x,y:y,t0:now});
+      toast('草被拨开了',x,y);
+    }
+  });
+  resize(); window.addEventListener('resize',resize); requestAnimationFrame(draw);
+})();
+
+/* ==========================================================
+   NPC 角色系统
+========================================================== */
+const NPCS={
+  chief:   {name:'老村长',      short:'村长',  cloth:'#6f9f4a', clothL:'#89bd5f', hair:'#5b3a1e', beard:'#d8d2c4'},
+  survey:  {name:'测绘员 小林', short:'小林',  cloth:'#2f6fb0', clothL:'#4a8ad0', hair:'#2f2a24', hat:'#ffd166'},
+  merchant:{name:'商人 王婶',   short:'王婶',  cloth:'#c0592f', clothL:'#d97a4f', hair:'#3a2c1c'},
+  clerk:   {name:'统计员 老周', short:'老周',  cloth:'#4a5a7a', clothL:'#64759a', hair:'#6b6b6b', glasses:true},
+  driver:  {name:'司机 阿强',   short:'阿强',  cloth:'#8a5a2b', clothL:'#a8763f', hair:'#241d16', hat:'#2f6fb0'},
+  teacher: {name:'小学老师 陈', short:'陈老师',cloth:'#7a5aa8', clothL:'#9a78c8', hair:'#3a2c1c', glasses:true},
+  youth:   {name:'返乡青年 阿杰',short:'阿杰', cloth:'#d9a03a', clothL:'#eebc5e', hair:'#241d16', hat:'#e2574c'}
+};
+function drawFace(key){
+  const n=NPCS[key]||NPCS.chief;
+  const a=el('avatar').getContext('2d');
+  a.clearRect(0,0,58,58);
+  px(a,0,0,58,58,'#bde4ff'); px(a,0,40,58,18,'#8ecf6a');
+  px(a,15,36,28,22,n.cloth); px(a,18,36,22,5,n.clothL);
+  px(a,18,14,22,19,'#f3cf9f');
+  px(a,16,12,26,6,n.hair); px(a,16,18,4,8,n.hair); px(a,38,18,4,8,n.hair);
+  px(a,23,22,4,4,'#2b1d10'); px(a,32,22,4,4,'#2b1d10');
+  if(n.glasses){
+    px(a,21,20,9,7,'rgba(60,60,60,.85)'); px(a,31,20,9,7,'rgba(60,60,60,.85)');
+    px(a,24,22,4,3,'#dff0ff'); px(a,34,22,4,3,'#dff0ff');
+    px(a,30,23,2,2,'#3a3a3a');
+  }
+  if(n.beard) px(a,24,29,11,4,n.beard);
+  px(a,27,33,5,2,'#b0674b');
+  if(n.hat){ px(a,13,5,32,6,n.hat); px(a,18,0,22,6,n.hat); }
+}
+drawFace('chief');
+
+/* 玩家自己（草帽 + 背带裤） */
+function drawPlayer(c,x,y,t){
+  const k=1.7, bob=Math.sin(t/430)*1.4;
+  const Y=y+bob;
+  px(c,x+2*k,Y+17*k,9*k,3*k,'rgba(30,50,20,.25)');       // 影子
+  px(c,x+3*k,Y-1*k,7*k,3*k,'#c8a26b');                     // 帽檐
+  px(c,x+4*k,Y-5*k,5*k,4*k,'#dcb878');                     // 帽顶
+  px(c,x+4*k,Y+2*k,5*k,4*k,'#f3cf9f');                     // 脸
+  px(c,x+5*k,Y+3*k,1*k,1*k,'#2b1d10'); px(c,x+7*k,Y+3*k,1*k,1*k,'#2b1d10');
+  px(c,x+3*k,Y+6*k,7*k,6*k,'#3a6fb0');                     // 背带裤
+  px(c,x+5*k,Y+6*k,3*k,6*k,'#e8eef5');                     // 白衬衫
+  px(c,x+3*k,Y+12*k,3*k,4*k,'#33507a');
+  px(c,x+7*k,Y+12*k,3*k,4*k,'#33507a');
+  // "我" 标签
+  c.font='bold 11px "Microsoft YaHei",sans-serif';
+  c.textAlign='center'; c.textBaseline='middle';
+  c.lineWidth=3; c.strokeStyle='rgba(40,26,12,.85)';
+  c.strokeText('我', x+6*k, Y-11*k);
+  c.fillStyle='#ffe9c4';
+  c.fillText('我', x+6*k, Y-11*k);
+  c.textAlign='left'; c.textBaseline='alphabetic';
+}
+
+/* 世界地图上的 NPC 小人 */
+function drawNpcSprite(c,x,y,key,t){
+  const n=NPCS[key]||NPCS.chief;
+  const bob=Math.sin(t/520+x)*1.2, Y=y+bob;
+  px(c,x+1,Y+16,9,3,'rgba(30,50,20,.22)');
+  if(n.hat){ px(c,x+1,Y-1,9,3,n.hat); px(c,x+3,Y-4,5,3,n.hat); }
+  else { px(c,x+1,Y-1,9,4,n.hair); }
+  px(c,x+2,Y+2,7,4,'#f3cf9f');
+  px(c,x+3,Y+2,1,1,'#2b1d10'); px(c,x+6,Y+2,1,1,'#2b1d10');
+  px(c,x+1,Y+6,9,7,n.cloth);
+  px(c,x+2,Y+13,3,3,'#3f5a8a'); px(c,x+6,Y+13,3,3,'#3f5a8a');
+}
+
+/* ==========================================================
+   关卡内的可点小物件 / 特效
+========================================================== */
+let lvDecor=[], lvFx=[], lvToast=null;
+
+function lvPoint(e){
+  const r=lvCanvas.getBoundingClientRect();
+  return {x:(e.clientX-r.left)*LVW/r.width, y:(e.clientY-r.top)*LVH/r.height};
+}
+function tryDecor(e){
+  if(!lvDecor.length) return false;
+  const p=lvPoint(e), now=performance.now();
+  for(let i=0;i<lvDecor.length;i++){
+    const d=lvDecor[i];
+    if(Math.hypot(p.x-d.x,p.y-d.y)>d.r) continue;
+    if(d.kind==='water') lvFx.push({kind:'splash',x:p.x,y:p.y,t0:now});
+    else if(d.kind==='leaf'){
+      for(let k=0;k<10;k++) lvFx.push({kind:'leaf',x:d.x+(Math.random()-.5)*16,y:d.y-6,
+        vx:(Math.random()-.5)*1.5, vy:-Math.random()*1.3-0.2, t0:now});
+    }
+    else if(d.kind==='star') lvFx.push({kind:'star',x:d.x,y:d.y,t0:now});
+    else if(d.kind==='puff') lvFx.push({kind:'puff',x:d.x,y:d.y,t0:now});
+    lvToast={text:d.msg,x:p.x,y:p.y,t0:now};
+    return true;
+  }
+  return false;
+}
+/* 小道具绘制（x,y 为底部中心） */
+function drawProp(c,kind,x,y,t){
+  if(kind==='well'){
+    px(c,x-13,y-15,26,13,'#8a8f96');
+    px(c,x-13,y-15,26,3,'#a6acb4');
+    px(c,x-9,y-11,18,6,'#3f5a8a');
+    px(c,x-15,y-22,4,22,'#7a4a24'); px(c,x+11,y-22,4,22,'#7a4a24');
+    px(c,x-18,y-26,36,5,'#b8443c');
+    px(c,x-1.5,y-21,3,9,'#c8a26b');
+  }else if(kind==='crate'){
+    px(c,x-12,y-22,24,22,'#c08a4a'); px(c,x-12,y-22,24,3,'#d9a76a');
+    px(c,x-12,y-12,24,3,'#a06f34'); px(c,x-2,y-22,3,22,'#a06f34');
+  }else if(kind==='cup'){
+    px(c,x-10,y-15,20,15,'#f8e6bf'); px(c,x-10,y-15,20,3,'#fffdf5');
+    px(c,x+10,y-12,5,8,'#f8e6bf');
+    px(c,x-8,y-12,16,5,'#7a4a24');
+    for(let i=0;i<3;i++){
+      const ph=((t/700)+i*0.33)%1;
+      c.globalAlpha=(1-ph)*0.55;
+      px(c,x-6+i*6, y-18-ph*12, 2, 5, '#ffffff');
+    }
+    c.globalAlpha=1;
+  }else if(kind==='pencil'){
+    const tilt=Math.sin(t/650)*0.045;
+    c.save(); c.translate(x,y-8); c.rotate(-0.62+tilt);
+    px(c,-3,-24,6,36,'#e8b04a'); px(c,-3,-24,6,5,'#f0dcc0');
+    px(c,-3,12,6,6,'#f2cf9f');
+    px(c,-1.5,18,3,4,'#3a3a3a');
+    c.restore();
+  }
+}
+/* 侧视小房子 / 高楼 / 树（第 2、3 关用） */
+function sideHouse(c,x,by,s,roof){
+  const w=28*s, h=22*s;
+  px(c,x-w/2,by-h,w,h,'#f0dcc0');
+  px(c,x-w/2,by-h,w,3,'#fbeeda');
+  px(c,x-w/2,by-3*s,w,3*s,'#c9ab8a');
+  c.fillStyle=roof||'#c0504d';
+  c.beginPath();
+  c.moveTo(x-w/2-3*s,by-h); c.lineTo(x+w/2+3*s,by-h);
+  c.lineTo(x+w/2-5*s,by-h-11*s); c.lineTo(x-w/2+5*s,by-h-11*s);
+  c.closePath(); c.fill();
+  px(c,x-w/2+4*s,by-h+6*s,7*s,7*s,'#ffd166');
+  px(c,x-3*s,by-11*s,6*s,11*s,'#8a5a2b');
+}
+function sideTower(c,x,by,s,col){
+  const w=22*s, h=64*s;
+  px(c,x-w/2,by-h,w,h,col||'#8d95a3');
+  px(c,x-w/2,by-h,w,4,'#a6aeba');
+  for(let r=0;r<5;r++)for(let k=0;k<2;k++)
+    px(c,x-w/2+4+k*10*s, by-h+8+r*10*s, 6*s, 6*s, ((r*2+k)%3===0)?'#ffe08a':'#6e7684');
+}
+function sideTree(c,x,by,s){
+  px(c,x-3*s,by-18*s,6*s,18*s,'#6b4a2b');
+  px(c,x-14*s,by-34*s,28*s,18*s,'#3f8b3c');
+  px(c,x-10*s,by-42*s,20*s,12*s,'#4fa74a');
+  px(c,x-6*s,by-46*s,12*s,8*s,'#69c25f');
+}
+function drawLvFx(c,t){
+  lvFx=lvFx.filter(f=>t-f.t0<1400);
+  for(let i=0;i<lvFx.length;i++){
+    const f=lvFx[i], e=t-f.t0;
+    if(f.kind==='leaf'){
+      f.x+=f.vx||0; f.y+=f.vy||0; f.vy=(f.vy||0)+0.03;
+      c.globalAlpha=Math.max(0,1-e/1400);
+      c.fillStyle='#4fa74a'; c.fillRect(Math.round(f.x),Math.round(f.y),3,3);
+      c.globalAlpha=1;
+    }else if(f.kind==='splash'){
+      const p=e/900;
+      for(let k=0;k<3;k++){
+        const q=p-k*0.15; if(q<0||q>1) continue;
+        c.beginPath(); c.arc(f.x,f.y,6+q*42,0,6.283);
+        c.strokeStyle='rgba(111,180,238,'+(0.85*(1-q)).toFixed(3)+')';
+        c.lineWidth=3; c.stroke();
+      }
+    }else if(f.kind==='star'){
+      const p=e/700; if(p>1) continue;
+      for(let k=0;k<6;k++){
+        const a=k/6*6.283+t/700, r=10+p*40;
+        c.globalAlpha=1-p; c.fillStyle='#fff8cf';
+        c.fillRect(Math.round(f.x+Math.cos(a)*r),Math.round(f.y+Math.sin(a)*r),4,4);
+      }
+      c.globalAlpha=1;
+    }else if(f.kind==='puff'){
+      const p=e/700; if(p>1) continue;
+      c.globalAlpha=1-p; c.fillStyle='rgba(255,255,255,.9)';
+      for(let k=0;k<5;k++){
+        const a=k/5*6.283;
+        c.fillRect(Math.round(f.x+Math.cos(a)*(8+p*28)),Math.round(f.y+Math.sin(a)*(8+p*28)),5,4);
+      }
+      c.globalAlpha=1;
+    }else if(f.kind==='grass'){
+      const p=e/620; if(p>1) continue;
+      for(let k=0;k<7;k++){
+        const a=k/7*6.283, r=6+p*26;
+        c.globalAlpha=1-p; c.fillStyle=k%2?'#5aa62f':'#9ade5f';
+        c.save();
+        c.translate(Math.round(f.x+Math.cos(a)*r), Math.round(f.y+Math.sin(a)*r*0.55));
+        c.rotate(Math.cos(a)*0.8);
+        c.fillRect(-1,-7,3,8);
+        c.restore();
+      }
+      c.globalAlpha=1;
+    }
+  }
+  if(lvToast){
+    const e=t-lvToast.t0;
+    if(e>1900) lvToast=null;
+    else{
+      c.globalAlpha = e<1300?1:Math.max(0,1-(e-1300)/500);
+      c.font='bold 14px "Microsoft YaHei",sans-serif';
+      const tw=c.measureText(lvToast.text).width+22;
+      const tx=Math.max(6,Math.min(LVW-tw-6, lvToast.x-tw/2));
+      const ty=Math.max(6, lvToast.y-46);
+      px(c,tx,ty,tw,26,'#7a4a24');
+      px(c,tx+2,ty+2,tw-4,22,'#f8e6bf');
+      c.fillStyle='#4a3421'; c.textAlign='center'; c.textBaseline='middle';
+      c.fillText(lvToast.text, tx+tw/2, ty+14);
+      c.textAlign='left'; c.textBaseline='alphabetic';
+      c.globalAlpha=1;
+    }
+  }
+}
+
+/* ==========================================================
+   对话 / 笔记板 / 弹窗
+========================================================== */
+let typeTimer=null, fullText='', typed=0;
+function say(text, who){
+  who = who || 'chief';
+  drawFace(who);
+  el('dname').textContent = (NPCS[who]||NPCS.chief).name;
+  el('dlg').classList.add('on');
+  clearInterval(typeTimer); fullText=text; typed=0; el('dtext').textContent='';
+  typeTimer=setInterval(()=>{
+    typed++; el('dtext').textContent=text.slice(0,typed);
+    if(typed>=text.length){clearInterval(typeTimer);typeTimer=null;}
+  },32);
+}
+el('dlg').addEventListener('click',()=>{
+  if(typeTimer){clearInterval(typeTimer);typeTimer=null;el('dtext').textContent=fullText;}
+  else el('dlg').classList.remove('on');
+});
+function hideDialog(){ el('dlg').classList.remove('on'); clearInterval(typeTimer); typeTimer=null; }
+
+function openNotes(html){
+  el('notesBody').innerHTML=html;
+  setNotes(true);
+  const d=document.querySelector('#btnNotes .dot'); if(d)d.remove();
+}
+function setNotes(open){
+  el('notes').classList.toggle('on',open);
+  document.body.classList.toggle('notes-open',open);
+  refit();
+  setTimeout(refit,260);
+}
+function refit(){
+  if(el('level').classList.contains('on')) fitLv();
+  if(el('world').classList.contains('on')) fitWorld();
+}
+el('btnNotes').addEventListener('click',()=>{ setNotes(!el('notes').classList.contains('on')); });
+el('btnCloseNotes').addEventListener('click',()=>setNotes(false));
+document.addEventListener('pointerdown',e=>{
+  if(!el('notes').classList.contains('on')) return;
+  if(window.innerWidth>=900) return;          // 宽屏时笔记板是"挤出"布局，不会挡住画面
+  if(e.target.closest && e.target.closest('.notes')) return;
+  if(e.target.closest && e.target.closest('#btnNotes')) return;
+  setNotes(false);
+  e.stopPropagation();
+},true);
+
+function defaultNext(){
+  el('modal').classList.remove('on');
+  goWorld(Math.min(6,G.cur));
+}
+function showModal(o){
+  el('mTitle').textContent=o.title;
+  el('mStars').innerHTML='<span>'+'★'.repeat(o.stars)+'</span><span class="off">'+'★'.repeat(3-o.stars)+'</span>';
+  el('mLine').innerHTML=o.line;
+  el('mDiag').innerHTML=(o.diag||[]).map(d=>'<div class="d '+d.k+'">'+d.t+'</div>').join('');
+  el('mCard').innerHTML=o.card;
+  el('mNext').textContent=o.btn||'回到地图';
+  el('mNext').onclick = o.onNext || defaultNext;
+  el('modal').classList.add('on');
+}
+
+function hint(s){ el('hintbar').innerHTML=s; }
+
+/* ==========================================================
+   屏幕切换
+========================================================== */
+function show(id){
+  ['cover','world','level'].forEach(s=>el(s).classList.toggle('on', s===id));
+}
+
+/* ==========================================================
+   世界地图
+========================================================== */
+const NODES=[
+  {x:110,y:430,name:'空地',     label:'第1季 · 画一条城界'},
+  {x:215,y:335,name:'老村',     label:'第2季 · 小镇长大'},
+  {x:335,y:392,name:'集市',     label:'第3季 · 钱从哪来'},
+  {x:450,y:272,name:'县城',     label:'第4季 · 城镇金字塔'},
+  {x:565,y:332,name:'岔路口',   label:'第5季 · 道路与截流'},
+  {x:690,y:222,name:'六边形原野',label:'第6季 · 六边形棋盘'},
+  {x:800,y:120,name:'城市广场', label:'第7季 · 两个世界'}
+];
+const wcv=el('worldCanvas'), wctx=wcv.getContext('2d');
+const WORLD_NPC=['chief','survey','merchant','clerk','driver','teacher','youth'];
+let avatarPos=null, walkAnim=null, wHover=-1;
+
+function pathPoint(seg,t){
+  const a=NODES[seg], b=NODES[seg+1];
+  const mx=(a.x+b.x)/2, my=(a.y+b.y)/2 - 26;
+  const u=1-t;
+  return {
+    x: u*u*a.x + 2*u*t*mx + t*t*b.x,
+    y: u*u*a.y + 2*u*t*my + t*t*b.y
+  };
+}
+function segTotal(){ return NODES.length-1; }
+
+/* 世界地图：按屏幕真实分辨率渲染，保证文字清晰 */
+let wScale=1;
+const wBase=document.createElement('canvas');
+const DECOR_TREES=[];
+let worldLeaves=[];
+
+function buildWorldBase(){
+  const s=wScale;
+  wBase.width=Math.max(1,Math.round(900*s));
+  wBase.height=Math.max(1,Math.round(540*s));
+  const c=wBase.getContext('2d');
+  c.setTransform(s,0,0,s,0,0);
+  c.imageSmoothingEnabled=false;
+  // 草地
+  const rnd=mulberry32(99);
+  for(let y=0;y<540;y+=18) for(let x=0;x<900;x+=18){
+    const q=Math.floor(rnd()*9000);
+    px(c,x,y,18,18, q%7===0?'#74c04a':(q%11===0?'#84d156':'#7ec850'));
+  }
+  // 河流
+  c.fillStyle='#4a90d9';
+  for(let x=0;x<900;x+=12){
+    const y=470+Math.sin(x*0.012)*22+Math.sin(x*0.031)*8;
+    c.fillRect(x,y,12,26);
+  }
+  px(c,0,490,900,6,'#6fb4ee');
+  // 田块
+  for(let i=0;i<7;i++) tileField(c,40+i*40,520-Math.floor(i%2)*20,18,i);
+  // 路径
+  for(let sgi=0;sgi<segTotal();sgi++){
+    c.beginPath();
+    for(let t=0;t<=1.001;t+=0.05){ const p=pathPoint(sgi,t); if(t===0)c.moveTo(p.x,p.y); else c.lineTo(p.x,p.y); }
+    c.strokeStyle='#a07c4c'; c.lineWidth=16; c.lineCap='round'; c.stroke();
+    c.strokeStyle='#d2b184'; c.lineWidth=8; c.stroke();
+    c.beginPath();
+    for(let t=0;t<=1.001;t+=0.05){ const p=pathPoint(sgi,t); if(t===0)c.moveTo(p.x,p.y); else c.lineTo(p.x,p.y); }
+    c.setLineDash([10,14]); c.strokeStyle='rgba(255,255,255,.5)'; c.lineWidth=3; c.stroke();
+    c.setLineDash([]);
+  }
+  // 装饰树
+  DECOR_TREES.length=0;
+  for(let i=0;i<26;i++){
+    const q=Math.floor(mulberry32(i*37+5)()*1000);
+    const x=(i*97+33)%870+15, y=(i*61+120)%500+20;
+    let near=false;
+    NODES.forEach(n=>{ if(Math.hypot(n.x-x,n.y-y)<70) near=true; });
+    if(!near){ tileTree(c,x,y,28,q); DECOR_TREES.push({x:x,y:y}); }
+  }
+}
+buildWorldBase();
+
+function drawWorld(now){
+  wctx.setTransform(1,0,0,1,0,0);
+  wctx.clearRect(0,0,wcv.width,wcv.height);
+  wctx.imageSmoothingEnabled=false;
+  if(wBase.width>1) wctx.drawImage(wBase,0,0);
+  wctx.setTransform(wScale,0,0,wScale,0,0);
+  // 节点
+  const nowT=now||performance.now();
+  worldLeaves=worldLeaves.filter(l=>nowT-l.t0<1400);
+  worldLeaves.forEach(l=>{
+    const t=(nowT-l.t0)/1400;
+    l.x+=l.vx; l.y+=l.vy; l.vy+=0.03;
+    wctx.globalAlpha=1-t; wctx.fillStyle='#5aa62f';
+    wctx.fillRect(Math.round(l.x),Math.round(l.y),3,3);
+    wctx.globalAlpha=1;
+  });
+  // 节点
+  NODES.forEach((n,i)=>{
+    const unlocked = i<=G.maxDone || i===0;
+    const done = (G.stars[i+1]||0)>0;
+    const isNow = i===G.maxDone;
+    if(isNow && !walkAnim){
+      const r=26+Math.sin(now/300)*4;
+      wctx.beginPath(); wctx.arc(n.x,n.y+8,r,0,6.283);
+      wctx.fillStyle='rgba(255,207,92,.35)'; wctx.fill();
+    }
+    if(wHover===i && unlocked){
+      wctx.beginPath(); wctx.arc(n.x,n.y+8,30,0,6.283);
+      wctx.fillStyle='rgba(255,255,255,.30)'; wctx.fill();
+    }
+    // 木牌
+    const bx=n.x-16, by=n.y-6;
+    px(wctx,bx,by,32,22, unlocked?'#c98b4b':'#8d8377');
+    px(wctx,bx,by,32,3,'#e6b074');
+    px(wctx,bx+13,by+22,6,14,'#7a4a24');
+    // 图标
+    if(i===0) px(wctx,bx+10,by+6,12,3,'#5f3a18');
+    else if(i===6){ px(wctx,bx+8,by+4,16,14,'#5a6b7a'); px(wctx,bx+11,by+7,4,4,'#ffd166'); px(wctx,bx+17,by+7,4,4,'#ffd166'); px(wctx,bx+11,by+13,10,3,'#ffd166'); }
+    else if(i===5){ // 六边形
+      wctx.fillStyle='#7a4a24'; wctx.beginPath();
+      for(let k=0;k<6;k++){const a=Math.PI/3*k-Math.PI/6;const X=bx+16+Math.cos(a)*8, Y=by+11+Math.sin(a)*8; k?wctx.lineTo(X,Y):wctx.moveTo(X,Y);} wctx.closePath(); wctx.fill();
+    }
+    else if(i===4){ px(wctx,bx+14,by+4,4,16,'#4a3421'); px(wctx,bx+7,by+8,18,3,'#4a3421'); }
+    else { px(wctx,bx+9,by+9,14,8,'#f0dcc0'); px(wctx,bx+7,by+5,18,5,'#c0504d'); }
+    // 锁
+    if(!unlocked){
+      px(wctx,bx+11,by+7,10,8,'#d9d1c4'); px(wctx,bx+14,by+4,4,4,'none');
+      wctx.strokeStyle='#d9d1c4'; wctx.lineWidth=2;
+      wctx.beginPath(); wctx.arc(bx+16,by+7,4,Math.PI,0); wctx.stroke();
+    }
+    // 星星
+    if(done){
+      for(let k=0;k<G.stars[i+1];k++) px(wctx,bx+5+k*7,by-9,5,5,'#ffd166');
+    }
+    // 站位的 NPC
+    drawNpcSprite(wctx, n.x+24, n.y+2, WORLD_NPC[i], now);
+    // 常驻季号（不用悬停也能看清顺序）
+    wctx.font='bold 11px "Microsoft YaHei",sans-serif';
+    const numTxt='第'+(i+1)+'季';
+    const nw=wctx.measureText(numTxt).width+10;
+    px(wctx,n.x-nw/2, n.y+34, nw, 15, unlocked?'rgba(122,74,36,.92)':'rgba(90,84,76,.88)');
+    wctx.fillStyle= unlocked?'#ffe9c4':'#e2dbd0';
+    wctx.textAlign='center'; wctx.textBaseline='middle';
+    wctx.fillText(numTxt, n.x, n.y+42);
+    wctx.textAlign='left'; wctx.textBaseline='alphabetic';
+    // 悬停名字
+    if(wHover===i){
+      wctx.font='bold 16px "Microsoft YaHei",sans-serif';
+      const tw=wctx.measureText(n.label).width+22;
+      px(wctx,n.x-tw/2,n.y-54,tw,28,'rgba(40,26,12,.93)');
+      wctx.strokeStyle='#c98b4b'; wctx.lineWidth=2;
+      wctx.strokeRect(n.x-tw/2,n.y-54,tw,28);
+      wctx.fillStyle='#ffe9c4'; wctx.textAlign='center'; wctx.textBaseline='middle';
+      wctx.fillText(n.label,n.x,n.y-39);
+      wctx.textAlign='left'; wctx.textBaseline='alphabetic';
+    }
+  });
+  // 小人
+  if(avatarPos) drawPerson(wctx,avatarPos.x-8,avatarPos.y-20,1.5,'down');
+  wctx.setTransform(1,0,0,1,0,0);
+  requestAnimationFrame(drawWorld);
+}
+avatarPos={x:NODES[0].x,y:NODES[0].y+4};
+wcv.addEventListener('pointermove',e=>{
+  if(pDrag && pDrag.t==='world') return;
+  const r=wcv.getBoundingClientRect();
+  const x=(e.clientX-r.left)*900/r.width, y=(e.clientY-r.top)*540/r.height;
+  wHover=-1;
+  NODES.forEach((n,i)=>{ if(Math.hypot(n.x-x,n.y-y)<32) wHover=i; });
+  wcv.style.cursor=wHover>=0?'pointer':(inBox(x,y,avatarPos.x-14,avatarPos.y-30,32,46)?'grab':'default');
+});
+wcv.addEventListener('pointerdown',e=>{
+  if(walkAnim) return;
+  const r=wcv.getBoundingClientRect();
+  const x=(e.clientX-r.left)*900/r.width, y=(e.clientY-r.top)*540/r.height;
+  if(!inBox(x,y,avatarPos.x-14,avatarPos.y-30,32,46)) return;
+  pDrag={dx:x-avatarPos.x, dy:y-avatarPos.y, t:'world'};
+  try{ wcv.setPointerCapture(e.pointerId); }catch(err){}
+  wcv.style.cursor='grabbing';
+});
+wcv.addEventListener('pointermove',e=>{
+  if(!pDrag || pDrag.t!=='world') return;
+  const r=wcv.getBoundingClientRect();
+  const x=(e.clientX-r.left)*900/r.width, y=(e.clientY-r.top)*540/r.height;
+  avatarPos={
+    x:Math.max(26,Math.min(874,x-pDrag.dx)),
+    y:Math.max(46,Math.min(516,y-pDrag.dy))
+  };
+});
+wcv.addEventListener('pointerup',()=>{
+  if(!pDrag || pDrag.t!=='world') return;
+  const now=performance.now();
+  for(let i=0;i<6;i++) worldLeaves.push({
+    x:avatarPos.x-4, y:avatarPos.y+6,
+    vx:(Math.random()-.5)*1.4, vy:-0.3-Math.random(), t0:now
+  });
+  pDrag=null; wcv.style.cursor=''; lastDragEnd=now;
+});
+wcv.addEventListener('click',(e)=>{
+  if(performance.now()-lastDragEnd<260) return;
+  if(wHover>=0){
+    const i=wHover;
+    if(!(i<=G.maxDone||i===0)) { hintWorld('这一站还没开通——先完成第 '+G.maxDone+' 季'); return; }
+    enterLevel(i+1);
+    return;
+  }
+  // 点树：摇落叶子
+  const r=wcv.getBoundingClientRect();
+  const x=(e.clientX-r.left)*900/r.width, y=(e.clientY-r.top)*540/r.height;
+  for(let k=0;k<DECOR_TREES.length;k++){
+    const t=DECOR_TREES[k];
+    if(Math.hypot(x-(t.x+14), y-(t.y+16))<24){
+      const now=performance.now();
+      for(let i=0;i<12;i++) worldLeaves.push({
+        x:t.x+8+Math.random()*12, y:t.y+10,
+        vx:(Math.random()-0.5)*1.6, vy:-Math.random()*1.4-0.2, t0:now
+      });
+      hintWorld('叶子被摇下来了');
+      return;
+    }
+  }
+});
+function hintWorld(s){ el('whint').textContent=s; setTimeout(()=>{el('whint').textContent='点击发光的木牌进入本季 · 完成一季后会自动走向下一站';},2200); }
+
+function walkTo(i, cb){
+  const from={x:avatarPos.x,y:avatarPos.y};
+  const to={x:NODES[i].x,y:NODES[i].y+4};
+  const start=performance.now(), dur=900;
+  walkAnim=true;
+  function step(now){
+    const t=Math.min(1,(now-start)/dur);
+    const e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    avatarPos={x:from.x+(to.x-from.x)*e, y:from.y+(to.y-from.y)*e};
+    if(t<1) requestAnimationFrame(step);
+    else { walkAnim=false; if(cb)cb(); }
+  }
+  requestAnimationFrame(step);
+}
+
+function updateWorldBar(){
+  const box=el('wpips'); box.innerHTML='';
+  for(let i=1;i<=7;i++){
+    const d=document.createElement('div');
+    d.className='pip'+((G.stars[i]||0)>0?' done':'')+(i===G.maxDone+1?' now':'');
+    box.appendChild(d);
+  }
+  const done=Object.keys(G.stars).length;
+  el('wsub').textContent = done===0 ? '从这里出发' : ('已完成 '+done+' / 7 季');
+}
+function goWorld(afterWalk){
+  show('world'); hideDialog(); updateWorldBar(); fitWorld();
+  if(afterWalk!=null) walkTo(afterWalk);
+}
+function fitWorld(){
+  const wrap=document.querySelector('.wstage');
+  if(!wrap) return;
+  const pad=26;
+  const aw=wrap.clientWidth-pad, ah=wrap.clientHeight-pad;
+  if(aw<=0||ah<=0) return;
+  const r=900/540;
+  let w=aw,h=w/r;
+  if(h>ah){ h=ah; w=h*r; }
+  w=Math.floor(w); h=Math.floor(h);
+  wcv.style.width=w+'px';
+  wcv.style.height=h+'px';
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const bw=Math.max(1,Math.round(w*dpr)), bh=Math.max(1,Math.round(h*dpr));
+  if(wcv.width!==bw || wcv.height!==bh){
+    wcv.width=bw; wcv.height=bh;
+    wScale=bw/900;
+    buildWorldBase();
+  }
+}
+window.addEventListener('resize',()=>{ fitWorld(); if(el('level').classList.contains('on')) fitLv(); });
+requestAnimationFrame(drawWorld);
+
+/* ==========================================================
+   关卡框架
+========================================================== */
+const lvCanvas=el('lvCanvas'), lvCtx=lvCanvas.getContext('2d');
+const LVW=720, LVH=440;
+let lvScale=1;
+let lvAnimT=0;
+const LEVELS={};
+let CUR=null;
+
+function enterLevel(n){
+  G.cur=n;
+  RUNID++;
+  show('level');
+  el('seasonLabel').textContent='第 '+n+' 季 / 7';
+  const box=el('pips'); box.innerHTML='';
+  for(let i=1;i<=7;i++){
+    const d=document.createElement('div');
+    d.className='pip'+((G.stars[i]||0)>0?' done':'')+(i===n?' now':'');
+    box.appendChild(d);
+  }
+  CUR=LEVELS[n];
+  lvFx=[]; lvToast=null; lvDecor=CUR.decor||[];
+  el('lvname').textContent=CUR.name;
+  el('overlay').innerHTML='';
+  el('tools').innerHTML='';
+  hint('');
+  fitLv();
+  CUR.setup();
+  addAskBtn();
+  try{ renderLevelOnce(performance.now()); }catch(e){}
+  openNotes(CUR.notes);
+  setTimeout(()=>say(CUR.intro, CUR.npc||'chief'),260);
+}
+el('btnMap').addEventListener('click',()=>goWorld(null));
+document.addEventListener('keydown',e=>{
+  if(!el('level').classList.contains('on')) return;
+  if(!(e.ctrlKey||e.metaKey)) return;
+  if(e.key.toLowerCase()!=='z') return;
+  if(CUR && typeof CUR.undo==='function'){ e.preventDefault(); CUR.undo(); }
+});
+el('btnStart').addEventListener('click',()=>{ show('world'); updateWorldBar(); fitWorld(); });
+el('btnWorldHome').addEventListener('click',()=>show('cover'));
+el('btnWorldCodex').addEventListener('click',()=>showCodex());
+el('btnScore').addEventListener('click',()=>showScore());
+el('btnHelpW').addEventListener('click',()=>showHelp());
+el('btnHelp').addEventListener('click',()=>showHelp());
+el('btnCodex').addEventListener('click',()=>showCodex());
+el('btnAbout').addEventListener('click',()=>{
+  showModal({title:'关于本作',stars:3,line:'《城市生长季》是一个用像素农场的方式讲城市地理学的互动小游戏。<br>七季 = 七个知识点，每一季都要动手做一个决定。',diag:[
+    {k:'info',t:'美术：全部用 Canvas 程序化绘制的像素画，没有用任何图片素材。'},
+    {k:'info',t:'音效：点击、过关由 WebAudio 实时合成。'},
+    {k:'info',t:'课程：城市地理学（城市概念 / 城市化 / 职能 / 规模分布 / 相互作用 / 中心地 / 城乡差异）。'}
+  ],card:'右键「查看网页源代码」可以看到全部实现。',btn:'关闭'});
+  el('mNext').onclick=()=>{el('modal').classList.remove('on');};
+});
+
+function totalStars(){ let s=0; for(let i=1;i<=7;i++) s+=(G.stars[i]||0); return s; }
+const TIERS=[
+  {min:21,name:'传奇规划师',pay:2000000,idx:4,
+   end:'你的城市被写进了教科书。三十年后，规划系的学生还在研究你当年画的那一条城界。'},
+  {min:17,name:'优秀规划师',pay:1200000,idx:3,
+   end:'你成了县里最年轻的总规划师。城里的老人说，这地方是一点点长起来的，而且长对了。'},
+  {min:12,name:'合格规划师',pay:600000,idx:2,
+   end:'镇子平平稳稳地长大了。虽然走了几处弯路，但没有一户人家搬走——这就是最好的评价。'},
+  {min:7,name:'见习规划师',pay:200000,idx:1,
+   end:'你的图纸上留下了不少涂改痕迹。不过已经有几个年轻人愿意跟着你接着干了。'},
+  {min:0,name:'乡村记录员',pay:50000,idx:0,
+   end:'你把七季的笔记整理成了一册。城市还没长成，但你已经知道它该往哪儿长了。'}
+];
+function tierOf(t){ for(let i=0;i<TIERS.length;i++){ if(t>=TIERS[i].min) return TIERS[i]; } return TIERS[TIERS.length-1]; }
+function scoreBreakdown(){
+  const a=[];
+  for(let i=1;i<=7;i++){ const s=G.stars[i]||0; a.push('第'+i+'季 '+'★'.repeat(s)+'☆'.repeat(3-s)); }
+  return a.join('　｜　');
+}
+function showScore(){
+  const t=totalStars(), tier=tierOf(t), rows=[];
+  for(let i=1;i<=7;i++){
+    const s=G.stars[i]||0;
+    rows.push({k: s===3?'ok':(s>0?'info':'bad'),
+      t:'<b>第'+i+'季 · '+LEVELS[i].name+'</b>　'+
+        (s? ('<span style="color:#d9a300">'+'★'.repeat(s)+'</span><span style="color:#c9bda6">'+'☆'.repeat(3-s)+'</span>')
+          : '<span style="color:#b9a98f">尚未通关</span>')});
+  }
+  rows.push({k:'ok', t:'<b>合计 '+t+' / 21 星</b>　·　评级 <b>'+tier.name+'</b><br>奖金 <b style="color:#c0392b">¥'+tier.pay.toLocaleString()+'</b>'});
+  rows.push({k:'info', t:'<b>结局：</b>'+tier.end});
+  showModal({title:'七季成绩单', stars:Math.min(3,Math.max(0,Math.round(t/7))),
+    line:'总分 <b>'+t+' / 21</b>　·　评级 <b>'+tier.name+'</b>　·　奖金 <b style="color:#c0392b">¥'+tier.pay.toLocaleString()+'</b><br>'+
+         '<span style="font-size:12.5px;color:#8a7a62">每关满分 3 星，七关共 21 星；总分决定评级、奖金与最终结局。</span>',
+    diag:rows,
+    card:'分数按历史最高记录累计，重玩可以把低分关卡补满。<br>（第 1 季用过“小林带描”的，该季上限 2 星。）',
+    btn:'关闭', onNext:()=>el('modal').classList.remove('on')});
+}
+
+function showHelp(){
+  const S=(h,b)=>'<div class="d info"><b>'+h+'</b><br>'+b+'</div>';
+  const diag=[
+    S('目标','把一块空地，用七个季节经营成一座城。<br>每一季对应城市地理学的一个核心问题，都要你亲手做一个判断，而不是背答案。'),
+    S('怎么玩',
+      '① 在世界地图上点发光木牌进关；通关后小人会自己走向下一站。<br>'+
+      '② 按住小人可以把它拖到画面任何位置。<br>'+
+      '③ 右上「📒 笔记板」随时翻本关知识点；工具栏「💡 问问 XX」可以叫 NPC 给提示。<br>'+
+      '④ 第 1、6 季支持 Ctrl+Z 撤销（第 1 关也可用「↶ 撤销」按钮）。'),
+    S('第 1 季 · 画一条城界','用规划笔拖动圈出「连续建成、密度达标」的地块（含道路和房屋），点判定后与标准答案算交并比，≥68% 过关。<br>卡住了按「让测绘员小林带我描一遍」，他会用浅绿标出正确范围（该季最高 2 星）。'),
+    S('第 2 季 · 小镇长大','第 1 步：从六张卡里挑出三张量「城市化水平」的指标（人口 / 土地 / 经济）。<br>第 2 步：选出城市化的根本动力。两题都对，右侧一排房子才会一栋栋长出来。'),
+    S('第 3 季 · 钱从哪来','8 张订单依次出现。判断这笔收入是<b>从城外来的</b>（出口仓 B）还是<b>只在城里循环</b>（内需铺 NB）。<br>每答完一张立刻给理由，最后统计 B:NB 并算出乘数。'),
+    S('第 4 季 · 城镇金字塔','拖五条滑块调整五个城镇的人口，让 log P – log R 的五个点尽量落在一条直线上。<br>要求 q 落在 0.78–1.22 之间，且第 1 位 > 第 2 位 > 第 3 位。'),
+    S('第 5 季 · 道路与截流','拖动中间的「商城 M」，改变甲城对外的联系分配。<br>目标是让 M 截走 <b>40%–60%</b>：太远截不到，太近就等于贴在甲城门口（那不算中介机会）。'),
+    S('第 6 季 · 六边形棋盘','点击六边形放下中心地，最多 6 个。<br>一个中心地只能覆盖它自己和紧挨着的一圈（半径 1 格），要让 12 个村子全部被覆盖。<br>「⚡ 演示增长极扩散」可以看一圈圈推开的传染扩散。'),
+    S('第 7 季 · 两个世界','左右两幅图分别是村和城，找出 5 处差异（人口规模 / 产业结构 / 职能 / 景观 / 人口密度），点中会高亮并讲解。<br>找齐后要替这块土地做一个选择，会得到两种不同的收尾。'),
+    S('计分与结局','每关最高 3 星，七关共 21 星，按历史最高分累计（重玩可补分）。<br>'+
+      '21 星 → 传奇规划师 · ¥2,000,000；17–20 → 优秀规划师 · ¥1,200,000；<br>'+
+      '12–16 → 合格规划师 · ¥600,000；7–11 → 见习规划师 · ¥200,000；0–6 → 乡村记录员 · ¥50,000。<br>'+
+      '世界地图右上「📜 成绩单」随时可查，第七季通关后生成「我的城市名片」。'),
+    S('小彩蛋','封面点太阳会发光、点云会散、点小屋会开门、点草地会拨开草叶；世界地图点树会摇落叶子；每关里也都有能点的小物件。')
+  ];
+  showModal({title:'玩法说明', stars:3,
+    line:'<span style="font-size:13px;color:#8a7a62">城市地理学 · 七季成长记</span>',
+    diag:diag,
+    card:'一句话：别急着点，先想清楚「这一格该不该算、这笔钱从哪来、这座城市排第几」。',
+    btn:'知道了', onNext:()=>el('modal').classList.remove('on')});
+}
+
+function showCodex(){
+  const cards=[
+    ['第1季','实体城市 vs 功能城市'],
+    ['第2季','城市化指标与机制'],
+    ['第3季','基本活动 B / 非基本活动 NB'],
+    ['第4季','位序-规模法则 · 首位指数'],
+    ['第5季','空间相互作用 · 中介机会'],
+    ['第6季','中心地理论 · 空间扩散'],
+    ['第7季','城乡差异']
+  ];
+  showModal({title:'知识图鉴',stars:3,
+    line:'已解锁 '+Object.keys(G.stars).length+' / 7 张',
+    diag:cards.map((c,i)=>({k:'info',t:'<b>'+c[0]+'</b>　'+(G.stars[i+1]?'✅ '+c[1]:'🔒 尚未解锁')})),
+    card:'全部集齐后，会生成一张可以截图的「我的城市名片」。',btn:'关闭'});
+  el('mNext').onclick=()=>{el('modal').classList.remove('on');};
+}
+
+let rafId=null;
+function addAskBtn(){
+  const tb=el('tools');
+  if(!tb || !CUR || !CUR.hint) return;
+  if(tb.querySelector('.askbtn')) return;
+  const b=document.createElement('button');
+  b.className='tool askbtn';
+  b.innerHTML='💡 问问 '+(NPCS[CUR.helper||CUR.npc||'chief'].short);
+  b.onclick=()=>say(CUR.hint, CUR.helper||CUR.npc||'chief');
+  tb.appendChild(b);
+}
+function renderLevelOnce(t){
+  if(!CUR) return;
+  lvCtx.setTransform(1,0,0,1,0,0);
+  lvCtx.clearRect(0,0,lvCanvas.width,lvCanvas.height);
+  lvCtx.setTransform(lvScale,0,0,lvScale,0,0);
+  lvCtx.imageSmoothingEnabled=false;
+  CUR.draw(lvCtx,t);
+  if(CUR.props) CUR.props.forEach(p=>drawProp(lvCtx,p.kind,p.x,p.y,t));
+  if(CUR.pos) drawPlayer(lvCtx, CUR.pos[0], CUR.pos[1], t);
+  drawLvFx(lvCtx,t);
+}
+
+/* ---------- 关卡里拖动小人 ---------- */
+function tryGrabPlayer(e){
+  if(!CUR || !CUR.pos) return false;
+  const p=lvPoint(e), x=CUR.pos[0], y=CUR.pos[1];
+  if(!inBox(p.x,p.y,x-6,y-14,30,48)) return false;
+  pDrag={dx:p.x-x, dy:p.y-y, t:'level'};
+  try{ lvCanvas.setPointerCapture(e.pointerId); }catch(err){}
+  lvCanvas.style.cursor='grabbing';
+  return true;
+}
+lvCanvas.addEventListener('pointermove',e=>{
+  if(!pDrag || pDrag.t!=='level' || !CUR || !CUR.pos) return;
+  const p=lvPoint(e);
+  CUR.pos=[
+    Math.max(2, Math.min(LVW-26, p.x-pDrag.dx)),
+    Math.max(12, Math.min(LVH-10, p.y-pDrag.dy))
+  ];
+});
+function endPlayerDrag(){
+  if(!pDrag) return;
+  if(pDrag.t==='level' && CUR && CUR.pos){
+    lvFx.push({kind:'puff', x:CUR.pos[0]+8, y:CUR.pos[1]+26, t0:performance.now()});
+  }
+  pDrag=null;
+  lvCanvas.style.cursor='';
+  lastDragEnd=performance.now();
+}
+lvCanvas.addEventListener('pointerup',endPlayerDrag);
+lvCanvas.addEventListener('pointercancel',endPlayerDrag);
+function loop(){
+  lvAnimT=performance.now();
+  if(CUR && el('level').classList.contains('on')) renderLevelOnce(lvAnimT);
+  rafId=requestAnimationFrame(loop);
+}
+loop();
+
+function fitLv(){
+  const wrap=el('stagewrap'), pad=26;
+  const aw=wrap.clientWidth-pad, ah=wrap.clientHeight-pad;
+  if(aw<=0||ah<=0) return;
+  const r=LVW/LVH;
+  let w=aw,hh=w/r;
+  if(hh>ah){hh=ah;w=hh*r;}
+  w=Math.floor(w); hh=Math.floor(hh);
+  lvCanvas.style.width=w+'px';
+  lvCanvas.style.height=hh+'px';
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const bw=Math.max(1,Math.round(w*dpr)), bh=Math.max(1,Math.round(hh*dpr));
+  if(lvCanvas.width!==bw || lvCanvas.height!==bh){
+    lvCanvas.width=bw; lvCanvas.height=bh;
+    lvScale=bw/LVW;
+  }
+}
+window.addEventListener('resize',()=>{fitLv();});
+
+/* 共用：生成一个镇子 */
+function makeTown(seed){
+  const COLS=18, ROWS=11;
+  const rnd=mulberry32(seed);
+  const grid=[];
+  for(let r=0;r<ROWS;r++){
+    grid.push([]);
+    for(let c=0;c<COLS;c++) grid[r].push({type:'grass', s:Math.floor(rnd()*9999)});
+  }
+  const set=(c,r,t)=>{ if(c>=0&&c<COLS&&r>=0&&r<ROWS) grid[r][c].type=t; };
+  const get=(c,r)=> (c>=0&&c<COLS&&r>=0&&r<ROWS)?grid[r][c]:null;
+  for(let r=0;r<3;r++)for(let c=0;c<5;c++){ if(rnd()>0.30) set(c,r,'water'); }
+  for(let c=2;c<=16;c++) set(c,5,'road');
+  for(let r=2;r<=9;r++) set(8,r,'road');
+  for(let r=6;r<=9;r++) set(4,r,'road');
+  for(let c=9;c<=14;c++) set(c,3,'road');
+  for(let c=3;c<=6;c++) set(c,8,'road');
+  for(let r=1;r<ROWS-1;r++)for(let c=1;c<COLS-1;c++){
+    if(grid[r][c].type!=='grass') continue;
+    let nr=false;
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>{const n=get(c+d[0],r+d[1]); if(n&&n.type==='road')nr=true;});
+    if(!nr) continue;
+    const dist=Math.hypot(c-8,r-5);
+    if(rnd()<Math.max(0.10,0.95-dist*0.115)) grid[r][c].type='house';
+  }
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    if(grid[r][c].type!=='grass') continue;
+    if(Math.hypot(c-8,r-5)>6.4 && rnd()<0.34) grid[r][c].type='tree';
+  }
+  return {grid,COLS,ROWS};
+}
+
+/* ==========================================================
+   第 1 季 · 画一条城界
+========================================================== */
+LEVELS[1]={
+  name:'画一条城界',
+  intro:'娃啊，咱们这儿住了三百来口人。你说说——这算不算个“城”？先用规划笔把建成区圈出来，再圈出通勤圈，我看看你懂不懂门道。',
+  notes:`
+<span class="tag">第 1 季 · 城市是什么</span>
+<h3>实体城市（景观城市）</h3>
+<ul><li>连绵的<b>建成区</b>：建筑物、道路、基础设施连成一片</li>
+<li>判据：人口规模 + 人口密度 + 非农产业比重</li></ul>
+<h3>功能城市（通勤城市）</h3>
+<ul><li>与中心城区有<b>紧密的通勤与经济联系</b>的地域</li>
+<li>常用判据：通勤率 ≥ 10%，或“1 小时通勤圈”</li></ul>
+<div class="k"><b>一句话记住：</b>实体城市看“形状”，功能城市看“关系”。<br>功能城市往往<b>比实体城市更大</b>——外围住着大量进城上班的人。</div>
+<h3>圈的时候注意</h3>
+<ul><li>沿路零散村落<b>不算</b>（不连续）</li><li>城郊连片新村、厂区<b>要算</b></li><li>河流、水面、成片农田<b>不算</b></li></ul>`,
+  setup(){
+    const t=makeTown(20261209);
+    this.COLS=t.COLS; this.ROWS=t.ROWS; this.T=40;
+    this.grid=t.grid;
+    this.truth=[]; this.truthRing=[];
+    for(let r=0;r<t.ROWS;r++){
+      this.truth.push([]); this.truthRing.push([]);
+      for(let c=0;c<t.COLS;c++){
+        const ty=t.grid[r][c].type;
+        this.truth[r].push(ty==='road'||ty==='house');
+        this.truthRing[r].push(Math.hypot(c-8,r-5)<=5.6);
+      }
+    }
+    this.painted=new Set(); this.phase=1; this.tool='built'; this.flash=new Map(); this.hover=null;
+    this.history=[];
+    lvCanvas.onpointerdown=e=>{
+      if(tryGrabPlayer(e)) return;
+      if(tryDecor(e)) return;
+      this.drag=true; lvCanvas.setPointerCapture(e.pointerId);
+      this.pushHist();
+      this.paint(e);
+    };
+    lvCanvas.onpointermove=e=>{ this.hover=this.cellAt(e); if(this.drag) this.paint(e); };
+    lvCanvas.onpointerup=()=>{
+      this.drag=false;
+      const last=this.history[this.history.length-1];
+      if(last && last.size===this.painted.size){
+        let same=true;
+        for(const k of this.painted){ if(!last.has(k)){ same=false; break; } }
+        if(same) this.history.pop();   // 这一笔没改到东西，不占撤销步
+      }
+    };
+    lvCanvas.onpointerleave=()=>{this.hover=null;};
+    this.tools();
+    hint('按住鼠标拖动，把「连续建成、密度达标」的地块涂出来（含道路和房屋）');
+  },
+  cellAt(e){
+    const r=lvCanvas.getBoundingClientRect();
+    const x=(e.clientX-r.left)*LVW/r.width, y=(e.clientY-r.top)*LVH/r.height;
+    const c=Math.floor(x/this.T), rr=Math.floor(y/this.T);
+    if(c<0||c>=this.COLS||rr<0||rr>=this.ROWS) return null;
+    return [c,rr];
+  },
+  paint(e){
+    const cell=this.cellAt(e); if(!cell) return;
+    const k=cell[0]+','+cell[1];
+    if(this.tool==='erase') this.painted.delete(k); else this.painted.add(k);
+    this.flash.clear();
+  },
+  tools(){
+    const box=el('tools');
+    const mk=(label,sw,fn,act)=>{
+      const b=document.createElement('button');
+      b.className='tool'+(act?' act':'');
+      b.innerHTML='<span class="sw" style="background:'+sw+'"></span>'+label;
+      b.onclick=fn; box.appendChild(b); return b;
+    };
+    mk('规划笔','#e2574c',()=>{this.phase=1;this.tool='built';this.setAct(0);hint('把「连续建成、密度达标」的地块涂出来（含道路和房屋）');this.flash.clear();},true);
+    mk('通勤圈笔','#3a86ff',()=>{this.phase=2;this.tool='ring';this.setAct(1);hint('功能城市：把与中心城区通勤联系紧密的外围地块也圈进来');this.flash.clear();});
+    mk('橡皮','#fff',()=>{this.tool='erase';this.setAct(2);hint('橡皮：擦掉涂错的地块');});
+    const go=document.createElement('button');
+    go.className='tool go'; go.textContent='✔ 判定';
+    go.onclick=()=>this.check(); box.appendChild(go);
+    const un=document.createElement('button');
+    un.className='tool'; un.textContent='↶ 撤销';
+    un.onclick=()=>this.undo(); box.appendChild(un);
+    const rs=document.createElement('button');
+    rs.className='tool'; rs.textContent='↺ 清空';
+    rs.onclick=()=>{ this.pushHist(); this.painted.clear(); this.flash.clear(); hint('已清空——用「↶ 撤销」可以恢复'); };
+    box.appendChild(rs);
+    this.actBtns=box.querySelectorAll('.tool');
+  },
+  setAct(i){ this.actBtns.forEach((b,k)=>b.classList.toggle('act', k===i)); },
+  pushHist(){
+    this.history.push(new Set(this.painted));
+    if(this.history.length>200) this.history.shift();
+  },
+  undo(){
+    if(!this.history.length){ hint('已经退到最开始了，没有可撤销的操作'); return; }
+    this.painted=this.history.pop();
+    this.flash.clear();
+    hint('已撤销一步（也可以按 Ctrl+Z）');
+  },
+  draw(c,now){
+    const T=this.T;
+    for(let r=0;r<this.ROWS;r++)for(let cc=0;cc<this.COLS;cc++){
+      const x=cc*T,y=r*T,t=this.grid[r][cc];
+      if(t.type==='water') tileWater(c,x,y,T,t.s,now);
+      else if(t.type==='road') tileRoad(c,x,y,T,t.s);
+      else if(t.type==='house') tileHouse(c,x,y,T,t.s);
+      else if(t.type==='tree') tileTree(c,x,y,T,t.s);
+      else tileGrass(c,x,y,T,t.s);
+    }
+    c.strokeStyle='rgba(255,255,255,.13)'; c.lineWidth=1;
+    for(let cc=0;cc<=this.COLS;cc++){c.beginPath();c.moveTo(cc*T+.5,0);c.lineTo(cc*T+.5,c.height);c.stroke();}
+    for(let r=0;r<=this.ROWS;r++){c.beginPath();c.moveTo(0,r*T+.5);c.lineTo(c.width,r*T+.5);c.stroke();}
+    this.painted.forEach(k=>{
+      const [cc,r]=k.split(',').map(Number), x=cc*T,y=r*T;
+      c.fillStyle=this.phase===1?'rgba(226,87,76,.42)':'rgba(58,134,255,.34)';
+      c.fillRect(x,y,T,T);
+      c.strokeStyle=this.phase===1?'rgba(226,87,76,.9)':'rgba(58,134,255,.9)';
+      c.lineWidth=2;c.strokeRect(x+1,y+1,T-2,T-2);
+    });
+    // 小林画的参考答案（引导模式）
+    if(this.ghost){
+      const seq=[];
+      for(let r=0;r<this.ROWS;r++)for(let cc=0;cc<this.COLS;cc++) if(this.truth[r][cc]) seq.push([cc,r]);
+      const shown = this.guideT==null ? seq.length : Math.min(seq.length, Math.floor((now-this.guideT)/28));
+      for(let i=0;i<shown;i++){
+        const [cc,r]=seq[i], x=cc*T, y=r*T;
+        c.fillStyle='rgba(120,220,120,.34)'; c.fillRect(x,y,T,T);
+        c.strokeStyle='rgba(45,150,45,.85)'; c.lineWidth=2; c.strokeRect(x+2,y+2,T-4,T-4);
+      }
+      if(shown<seq.length){
+        const [cc,r]=seq[shown];
+        c.strokeStyle='#59e05e'; c.lineWidth=4;
+        c.strokeRect(cc*T+1,r*T+1,T-2,T-2);
+      }
+    }
+    this.flash.forEach((v,k)=>{
+      const [cc,r]=k.split(',').map(Number),x=cc*T,y=r*T;
+      c.fillStyle=v==='ok'?'rgba(120,220,120,.36)':'rgba(255,80,80,.46)';
+      c.fillRect(x,y,T,T);
+      c.fillStyle=v==='ok'?'#2f8f2f':'#c02020'; c.font='bold 20px sans-serif';
+      c.textAlign='center';c.textBaseline='middle';
+      c.fillText(v==='ok'?'✔':'✕',x+T/2,y+T/2);
+      c.textAlign='left';c.textBaseline='alphabetic';
+    });
+    if(this.hover&&!this.drag){
+      const [cc,r]=this.hover;
+      c.fillStyle='rgba(255,255,255,.28)';c.fillRect(cc*T,r*T,T,T);
+      c.strokeStyle='#fff';c.lineWidth=2;c.strokeRect(cc*T+1,r*T+1,T-2,T-2);
+    }
+  },
+  check(){
+    if(this.painted.size===0){ hint('还没涂任何地块呢，先圈一块试试'); return; }
+    const truth=this.phase===1?this.truth:this.truthRing;
+    const T=this.T;
+    let inter=0,uni=0;
+    const missBy={}, extraBy={};
+    this.flash.clear();
+    for(let r=0;r<this.ROWS;r++)for(let cc=0;cc<this.COLS;cc++){
+      const k=cc+','+r, p=this.painted.has(k), t=truth[r][cc];
+      if(p||t) uni++;
+      if(p&&t){inter++; if(this.phase===1)this.flash.set(k,'ok');}
+      else if(t&&!p){
+        if(this.phase===1){
+          this.flash.set(k,'bad');
+          const ty=this.grid[r][cc].type;
+          const key = ty==='house'?'house':(ty==='road'?'road':'other');
+          missBy[key]=(missBy[key]||0)+1;
+        }
+      }
+      else if(!t&&p && this.phase===1){
+        const ty=this.grid[r][cc].type;
+        const key = ty==='water'?'water':(ty==='tree'?'tree':(ty==='grass'?'grass':'other'));
+        extraBy[key]=(extraBy[key]||0)+1;
+      }
+    }
+    const iou=uni?inter/uni:0;
+    if(this.phase===1){
+      if(iou>=0.68){ this.pass(iou,missBy,extraBy); }
+      else{
+        hint('交并比 '+(iou*100).toFixed(0)+'%，还不够准。红色 ✕ 是漏掉的建成地块，绿色 ✔ 是圈的准确的。');
+        this.explain(missBy,extraBy,iou);
+      }
+    }else{
+      if(iou>=0.55){ this.pass2(iou); }
+      else hint('通勤圈交并比 '+(iou*100).toFixed(0)+'%，范围划偏了——功能城市是外圈那一条带，不要把整片田都算进去。');
+    }
+  },
+  explain(missBy,extraBy,iou){
+    const d=[];
+    if(missBy.house) d.push({k:'bad',t:'你漏掉了 <b>'+missBy.house+'</b> 格住宅。它们贴着主街连成一片，属于建成区——<b>建成区是“连片”的，不是“单个房子”</b>。'});
+    if(missBy.road) d.push({k:'bad',t:'你漏掉了 <b>'+missBy.road+'</b> 格道路。道路也是建成区的一部分（基础设施），不能只圈房子。'});
+    if(extraBy.water) d.push({k:'bad',t:'你把水面也算成建成区了。水域没有建筑和人口，<b>不属于建成区</b>。'});
+    if(extraBy.tree) d.push({k:'bad',t:'你把林子/散落的树算进去了。林地和农用地属于<b>非建设用地</b>。'});
+    if(extraBy.grass) d.push({k:'bad',t:'你圈到了 <b>'+extraBy.grass+'</b> 格空地和农田——那里没有连续建筑，人口密度也达不到标准。'});
+    if(d.length===0) d.push({k:'info',t:'方向没错，主要是边缘几格拖累了精度。再仔细看看镇子边缘哪一格开始“断开”的。'});
+    d.push({k:'info',t:'<b>正确做法：</b>沿着建成区的外轮廓描一圈——从最外那栋房子的墙根开始，遇到断口（农田、水面、空地）就停下来。'});
+    showModal({title:'第 1 季 · 讲评',stars:0,line:'交并比 <b>'+(iou*100).toFixed(1)+'%</b> 未达标，看看哪里出了问题：',diag:d,card:'别担心，让小林带你描一遍就懂了。',btn:'让测绘员小林带我描一遍'});
+    el('mStars').innerHTML='<span class="off">★★★</span>';
+    el('mNext').onclick=()=>{ el('modal').classList.remove('on'); this.startGuide(); };
+  },
+  startGuide(){
+    this.ghost=true; this.painted.clear(); this.flash.clear();
+    hint('绿色的就是正确范围——照着它描一遍，注意边缘在哪一格断开');
+    say('别急，我把正确的范围用浅绿标出来了，你沿着它描一遍。注意看边缘：哪一格开始“断开”，就在那儿收笔。','survey');
+    this.guideT=performance.now();
+    let total=0;
+    for(let r=0;r<this.ROWS;r++)for(let c2=0;c2<this.COLS;c2++) if(this.truth[r][c2]) total++;
+    setTimeout(()=>{ if(this.ghost) this.guideT=null; }, total*28+500);
+  },
+  pass(iou,missBy,extraBy){
+    let stars=iou>=0.88?3:(iou>=0.78?2:1);
+    const usedGuide=!!this.ghost;
+    if(usedGuide && stars>2) stars=2;
+    G.stars[1]=Math.max(G.stars[1]||0,stars);
+    G.maxDone=Math.max(G.maxDone,1); save();
+    const d=[];
+    d.push({k:'ok',t:'你圈出的范围与真实建成区重合度 <b>'+(iou*100).toFixed(1)+'%</b>，'+(stars===3?'边缘处理得很干净。':'基本抓住了主体。')});
+    if(usedGuide) d.push({k:'info',t:'这次是小林带你描的，所以最高 2 星。下一次可以遮住绿线自己试一遍。'});
+    if(missBy.house) d.push({k:'info',t:'还差 '+missBy.house+' 格住宅没圈进来——它们往往是镇子外缘的<b>连片新村</b>，属于建成区。'});
+    if(extraBy.grass) d.push({k:'info',t:'多圈了 '+extraBy.grass+' 格空地/农田，下次可以在“最后一栋房子”处收笔。'});
+    d.push({k:'ok',t:'<b>为什么这么圈：</b>建成区＝连续的建筑与道路，中间不能隔着农田、水面、林地。'}); 
+    showModal({title:'第 1 季 · 讲评',stars:stars,
+      line:'交并比 <b>'+(iou*100).toFixed(1)+'%</b> · '+(stars===3?'干净利落':(stars===2?'很不错':'勉强过关')),
+      diag:d,
+      card:'<b>实体城市</b>＝连绵的建成区（看"形状"）。<br><b>功能城市</b>＝与中心城区有紧密通勤/经济联系的地域（看"关系"）。<br>两者范围常常不重合，功能城市更大。',
+      btn:'回到地图，前往第 2 季'});
+  },
+  pass2(iou){
+    hint('通勤圈判断完成，交并比 '+(iou*100).toFixed(0)+'%。点右上「地图」继续。');
+  }
+};
+
+/* ==========================================================
+   第 2 季 · 小镇长大
+========================================================== */
+const L2_HOUSES=[[152,1],[198,0.85],[242,1.1],[292,1],[336,1.2],[382,0.9],[428,1.25],[474,1.05],[520,1.3],[566,1.1]];
+LEVELS[2]={
+  name:'小镇长大',
+  intro:'要把村变成镇，得看对“尺子”。桌上六张卡，只有三张量的是城市化“水平”——挑出来放到天平上，镇子才会长大。',
+  notes:`
+<span class="tag">第 2 季 · 城市化</span>
+<h3>城市化的三把尺子</h3>
+<ul>
+<li><b>人口</b>：城镇人口占总人口比重（最常用）</li>
+<li><b>土地</b>：城镇建设用地面积占比</li>
+<li><b>经济</b>：非农产业产值（或就业）占比</li>
+</ul>
+<h3>容易混淆的“质量指标”</h3>
+<ul><li>人均公园绿地、人均道路长度、人均可支配收入 —— 这些衡量<b>城市化质量</b>，不是<b>水平</b></li></ul>
+<h3>动力机制</h3>
+<div class="k"><b>推力</b>：农村人地矛盾、收入低 → 把人推出农村<br>
+<b>拉力</b>：城市就业机会、公共服务 → 把人拉进城市<br>
+<b>根本动力</b>：<b>工业化</b>（产业集聚 → 人口集聚）</div>
+<h3>三种“城市化”</h3>
+<ul><li>人口城市化 / 土地城市化 / 经济城市化</li>
+<li>我国常见问题：<b>土地城市化快于人口城市化</b></li></ul>`,
+  setup(){
+    clearLvPointer();
+    this.run=RUNID;
+    lvCanvas.onpointerdown=e=>{ if(tryGrabPlayer(e)) return; if(tryDecor(e)) return; this.tapExtra(lvPoint(e)); };
+    this.picked=new Set(); this.stage=1; this.mech=null; this.grow=0;
+    const items=[
+      {id:'a',t:'城镇人口占总人口比重',ok:true, why:'这是国际上最常用的城市化水平指标。'},
+      {id:'b',t:'城镇建设用地面积占比',ok:true,why:'从“土地”维度度量城市化。'},
+      {id:'c',t:'非农产业产值占比',ok:true,why:'从“经济”维度度量城市化。'},
+      {id:'d',t:'人均公园绿地面积',ok:false,why:'这是<b>城市化质量</b>指标——衡量“城建得好不好”，不是“城市化到什么程度”。'},
+      {id:'e',t:'城镇居民人均可支配收入',ok:false,why:'这是收入水平指标，衡量生活质量，不度量城市化水平。'},
+      {id:'f',t:'城市道路长度（公里）',ok:false,why:'这是建设规模指标，城市大小不同没法直接比，也不能反映城市化水平。'}
+    ];
+    this.items=items;
+    this.buildStep1();
+    hint('把三张“量城市化水平”的卡片放进天平');
+  },
+  buildStep1(){
+    el('overlay').innerHTML='';
+    el('tools').innerHTML=
+      '<div style="width:100%;max-width:900px">'+
+        '<div style="font-size:13px;color:#fff0d0;text-align:center;margin-bottom:6px">第 1 步 · 选出三张「城市化水平」指标卡（选 3 张）</div>'+
+        '<div id="pickgrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"></div>'+
+      '</div>'+
+      '<button class="tool go" id="btnJudge2">⚖ 放上天平</button>';
+    const pg=el('pickgrid');
+    this.items.forEach(it=>{
+      const b=document.createElement('button');
+      b.className='pick'; b.textContent=it.t; b.dataset.id=it.id;
+      b.onclick=()=>{
+        if(this.stage!==1) return;
+        if(this.picked.has(it.id)){this.picked.delete(it.id);b.classList.remove('sel');}
+        else if(this.picked.size<3){this.picked.add(it.id);b.classList.add('sel');}
+        else hint('最多只能选 3 张，先取消一张吧');
+      };
+      if(this.picked.has(it.id)) b.classList.add('sel');
+      pg.appendChild(b);
+    });
+    el('btnJudge2').onclick=()=>this.judge2();
+    addAskBtn();
+  },
+  draw(c,now){
+    // 侧视：田野 + 村庄 → 小城镇（天亮着）
+    const W=720,H=440;
+    const g=c.createLinearGradient(0,0,0,300);
+    g.addColorStop(0,'#8fd0ea'); g.addColorStop(.62,'#cfe9f5'); g.addColorStop(1,'#ffe6b8');
+    c.fillStyle=g; c.fillRect(0,0,W,300);
+    px(c,588,36,56,56,'#fff3c4'); px(c,596,44,40,40,'#ffe27a'); px(c,604,52,24,24,'#fff6b8');
+    for(let i=0;i<3;i++){
+      const cx=((now/70)+i*280)%940-90, cy=34+i*30;
+      px(c,cx,cy,66,14,'#ffffff'); px(c,cx+16,cy-10,36,12,'#ffffff');
+    }
+    c.fillStyle='#a9cbb8';
+    for(let x=-20;x<740;x+=40){ const h=64+Math.sin(x*0.013)*28+Math.sin(x*0.031)*12; c.fillRect(x,300-h*0.92,40,h); }
+    c.fillStyle='#7fae8f';
+    for(let x=-20;x<740;x+=28){ const h=42+Math.sin(x*0.02+2)*20; c.fillRect(x,300-h,28,h); }
+    px(c,0,300,W,140,'#7ec850');
+    for(let y=308;y<440;y+=12) px(c,0,y,W,3,'#6fbb45');
+    for(let i=0;i<6;i++) px(c,14,356+i*12,150,7, i%2?'#a97c4c':'#c8a26b');
+    sideTree(c,34,364,1.1);
+    drawProp(c,'well',104,364,now);
+    const gv=this.grow;
+    const n=Math.min(L2_HOUSES.length, 3+Math.floor(gv*1.9));
+    for(let i=0;i<n;i++){
+      const hx=L2_HOUSES[i][0], hs=L2_HOUSES[i][1];
+      const col=i%3===0?'#c0504d':(i%3===1?'#b8443c':'#d06a4a');
+      sideHouse(c,hx,364,hs,col);
+    }
+    if(gv>=3){ sideTower(c,626,364,1.0,'#8d95a3'); }
+    if(gv>=4.5){ sideTower(c,690,364,1.15,'#7c8492'); }
+  },
+  tapExtra(p){
+    const n=Math.min(L2_HOUSES.length, 3+Math.floor(this.grow*1.9));
+    for(let i=0;i<n;i++){
+      const hx=L2_HOUSES[i][0], hs=L2_HOUSES[i][1];
+      if(Math.abs(p.x-hx)<15*hs && p.y>364-46*hs && p.y<=372){
+        lvFx.push({kind:'star',x:hx,y:364-26*hs,t0:performance.now()});
+        lvToast={text:'屋里的灯亮了一下',x:hx,y:364-52*hs,t0:performance.now()};
+        return true;
+      }
+    }
+    if(p.y>300){ lvFx.push({kind:'grass',x:p.x,y:p.y,t0:performance.now()}); return true; }
+    return false;
+  },
+  judge2(){
+    if(this.picked.size!==3){ hint('要选满 3 张卡才能放上天平'); return; }
+    const sel=this.items.filter(i=>this.picked.has(i.id));
+    const allOk=sel.every(i=>i.ok);
+    // 标色
+    document.querySelectorAll('#pickgrid .pick').forEach(b=>{
+      const it=this.items.find(x=>x.id===b.dataset.id);
+      if(this.picked.has(it.id)) b.classList.add(it.ok?'ok':'bad');
+    });
+    const d=[];
+    sel.forEach(it=>{
+      if(it.ok) d.push({k:'ok',t:'<b>'+it.t+'</b> —— 正确。'+it.why});
+      else d.push({k:'bad',t:'<b>'+it.t+'</b> —— 这张不对。'+it.why});
+    });
+    const wrongOnes=this.items.filter(i=>!i.ok);
+    if(!allOk){
+      d.push({k:'info',t:'<b>正确的三张是：</b>城镇人口比重（人口）、城镇建设用地占比（土地）、非农产业产值占比（经济）——分别对应城市化的<b>人口、土地、经济</b>三个维度。'});
+      d.push({k:'info',t:'再想一个反例：'+(wrongOnes[0]?('“'+wrongOnes[0].t+'”就算数值翻一倍，也不代表农村人口变成了城市人口。'):'')});
+      showModal({title:'第 2 季 · 讲评',stars:0,line:'天平歪了——选错了指标，镇子没有长大。',diag:d,card:'再试一次。',btn:'再试一次'});
+      el('mStars').innerHTML='<span class="off">★★★</span>';
+      el('mNext').onclick=()=>{el('modal').classList.remove('on');this.resetPicks();};
+      return;
+    }
+    // 通过了指标关 → 进入机制题
+    this.stage=2;
+    d.push({k:'ok',t:'三张卡全对：<b>人口 / 土地 / 经济</b>三个维度都量到了，天平平了。'});
+    el('tools').innerHTML=
+      '<div style="width:100%;max-width:900px">'+
+        '<div style="font-size:13px;color:#fff0d0;text-align:center;margin-bottom:6px">第 2 步 · 镇子靠什么长大？（选一个最主要的动力）</div>'+
+        '<div id="mechgrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+
+          '<button class="pick" data-m="0">A. 人口自然增长（生得多）</button>'+
+          '<button class="pick" data-m="1">B. 工业化带动 + 城乡推拉</button>'+
+          '<button class="pick" data-m="2">C. 行政上“撤村设镇”</button>'+
+          '<button class="pick" data-m="3">D. 外出打工的人寄钱回来</button>'+
+        '</div>'+
+      '</div>'+
+      '<button class="tool go" id="btnJudge2b">确定</button>';
+    document.querySelectorAll('#mechgrid .pick').forEach(b=>{
+      b.onclick=()=>{
+        document.querySelectorAll('#mechgrid .pick').forEach(o=>o.classList.remove('sel'));
+        b.classList.add('sel'); this.mech=+b.dataset.m;
+      };
+    });
+    el('btnJudge2b').onclick=()=>this.judge2b(d);
+    addAskBtn();
+    hint('想一想：是什么把人“推”出农村，又把人“拉”进城镇？');
+  },
+  judge2b(){
+    if(this.mech==null){ hint('先选一个答案'); return; }
+    const d=[];
+    const opts=['人口自然增长','工业化带动 + 城乡推拉','行政撤村设镇','外出务工汇款'];
+    document.querySelectorAll('#mechgrid .pick').forEach(b=>{
+      if(+b.dataset.m===1) b.classList.add('ok');
+      else if(b.classList.contains('sel')) b.classList.add('bad');
+    });
+    if(this.mech===1){
+      d.push({k:'ok',t:'<b>B 正确。</b>城市化的根本动力是<b>工业化</b>：工厂聚集 → 就业机会 → 人口聚集 → 服务业跟上。<br>同时，农村“推力”（人多地少、收入低）与城市“拉力”（就业、学校、医院）共同作用。'});
+      d.push({k:'info',t:'人口自然增长只决定“总人口”，不决定“人往哪去”，所以不是城市化的动力。'});
+      d.push({k:'info',t:'“撤村设镇”只是<b>行政区划变更</b>，人可以还种地——这叫“<b>虚假城市化</b>”，不是真的城市化。'});
+      this.growUp(3,d);
+    }else{
+      d.push({k:'bad',t:'<b>'+opts[this.mech]+'</b> —— 不是主要动力。'});
+      if(this.mech===2) d.push({k:'info',t:'行政区划改成“镇”，居民可能照样种地——这叫<b>虚假城市化</b>。'});
+      if(this.mech===0) d.push({k:'info',t:'自然增长决定的是总人口数量，不是“人口从农村流向城市”这件事。'});
+      if(this.mech===3) d.push({k:'info',t:'汇款能改善生活，但不会把人搬进城镇；它只是城市化的<b>结果之一</b>。'});
+      d.push({k:'ok',t:'<b>正确答案 B：</b>工业化带来就业 → 人口集聚；再叠加城乡之间的推拉作用。'});
+      showModal({title:'第 2 季 · 讲评',stars:1,line:'指标选对了，动力选错了——镇子长了一半。',diag:d,
+        card:'城市化 = <b>工业化</b>驱动的“农村→城市”人口与产业转移，外加城乡推拉。',
+        btn:'再选一次'});
+      el('mStars').innerHTML='<span>★</span><span class="off">★★</span>';
+      el('mNext').onclick=()=>{el('modal').classList.remove('on');this.stage=1;this.mech=null;
+        document.querySelectorAll('#mechgrid .pick').forEach(b=>b.classList.remove('sel','ok','bad'));};
+    }
+  },
+  growUp(stars,d){
+    const myRun=this.run;
+    let n=0;
+    const timer=setInterval(()=>{
+      if(myRun!==RUNID){ clearInterval(timer); return; }
+      n++; this.grow=n*0.5;
+      if(n>=10){ clearInterval(timer); }
+    },90);
+    setTimeout(()=>{
+      if(myRun!==RUNID) return;
+      d.push({k:'ok',t:'镇子长成了：房子一栋栋冒出来，田地被占——这就是<b>土地城市化</b>；人从田里走进工厂，这就是<b>人口城市化</b>。'});
+      G.stars[2]=Math.max(G.stars[2]||0,3);
+      G.maxDone=Math.max(G.maxDone,2); save();
+      this.grow=5;
+      showModal({title:'第 2 季 · 讲评',stars:3,line:'三把尺子都量到了，动力也找对了——镇子顺利长大。',diag:d,
+        card:'城市化的三维度：<b>人口</b>（城镇人口比重）、<b>土地</b>（建设用地占比）、<b>经济</b>（非农产值占比）。<br>根本动力：<b>工业化</b>；直接机制：城乡<b>推—拉</b>。',
+        btn:'回到地图，前往第 3 季'});
+    },1100);
+  },
+  resetPicks(){
+    this.picked.clear(); this.stage=1; this.mech=null;
+    this.buildStep1();
+  }
+};
+
+function clearLvPointer(){
+  ['pointerdown','pointermove','pointerup','pointerleave'].forEach(k=>{ lvCanvas['on'+k]=null; });
+  el('overlay').style.alignItems='center';
+  el('overlay').style.justifyContent='center';
+}
+function drawTownScene(c,now,houseCount){
+  const T=40;
+  for(let r=0;r<11;r++)for(let cc=0;cc<18;cc++){
+    const s=(r*97+cc*31+7)%9999;
+    tileGrass(c,cc*T,r*T,T,s);
+  }
+  for(let cc=2;cc<=16;cc++) tileRoad(c,cc*T,5*T,T,cc*13);
+  for(let r=1;r<=9;r++) tileRoad(c,8*T,r*T,T,r*17);
+  const spots=[[6,4],[9,6],[7,8],[10,4],[5,6],[11,7],[6,9],[12,5],[9,8],[4,4]];
+  for(let i=0;i<Math.min(spots.length,houseCount);i++)
+    tileHouse(c,spots[i][0]*T,spots[i][1]*T,T,(i*37+11)%9999);
+  tileField(c,14*T,7*T,T,5); tileField(c,15*T,7*T,T,9);
+  tileTree(c,2*T,9*T,T,41); tileTree(c,16*T,2*T,T,77);
+}
+
+/* ==========================================================
+   第 3 季 · 钱从哪来
+========================================================== */
+LEVELS[3]={
+  name:'钱从哪来',
+  intro:'镇子要长大，得有钱进来。可钱分两种：卖到镇外挣回来的，和镇上人自己花的。分错了，镇子就长不快。',
+  notes:`
+<span class="tag">第 3 季 · 城市职能</span>
+<h3>基本活动 B（Basic）</h3>
+<ul><li>产品/服务<b>输出到城市之外</b>，把钱带进城市</li>
+<li>例：汽车厂、卷烟厂、外贸公司、旅游、港口中转</li></ul>
+<h3>非基本活动 NB（Non-Basic）</h3>
+<ul><li>只<b>服务本市居民</b>，钱在城内循环</li>
+<li>例：理发店、小学、社区诊所、本地超市</li></ul>
+<div class="k"><b>乘数效应：</b>B 活动每增加 1 个岗位，会带动若干 NB 岗位。<br>
+城市总就业 = B × 乘数，乘数 = 总就业 / B 就业。<br>
+所以<b>B 才是城市成长的主发动机</b>。</div>
+<h3>怎么判断</h3>
+<ul><li>问一句：<b>这笔钱是从城外来，还是在城里转圈？</b></li>
+<li>基本/非基本比值越高，城市越“外向”、成长越快</li></ul>`,
+  setup(){
+    clearLvPointer();
+    this.run=RUNID;
+    lvCanvas.onpointerdown=e=>{ if(tryGrabPlayer(e)) return; if(tryDecor(e)) return; this.tapExtra(lvPoint(e)); };
+    this.idx=0; this.right=0; this.wrongs=[]; this.B=0; this.NB=0; this.locked=false;
+    this.items=[
+      {t:'汽车厂',s:'整车卖到外省',k:'B',why:'产品运出城市、卖给外地人，把外面的钱带回本镇——这是基本活动。'},
+      {t:'面包店',s:'早上卖给街坊',k:'NB',why:'服务本镇居民，钱只在镇内转一圈，属于非基本活动。'},
+      {t:'卷烟厂',s:'销往全国各地',k:'B',why:'产品输出到城市之外，赚的是外部收入。'},
+      {t:'理发店',s:'给本地人剪头',k:'NB',why:'镇外没人专程来剃头，只服务本地居民。'},
+      {t:'港区物流园',s:'中转外省货物',k:'B',why:'为城市之外提供中转服务，收入来自外部。'},
+      {t:'镇中心小学',s:'本镇孩子上学',k:'NB',why:'服务本地居民，属于非基本活动。'},
+      {t:'软件外包公司',s:'接外省订单',k:'B',why:'订单来自外地，收入来自城市之外。'},
+      {t:'社区诊所',s:'本镇居民看病',k:'NB',why:'服务本地居民，属于非基本活动。'}
+    ];
+    this.build();
+    hint('判断这笔收入：来自镇外（B），还是只在镇内循环（NB）？');
+  },
+  tapExtra(p){
+    const shops=[[374,192,82],[468,204,72],[552,196,82],[646,206,66]];
+    for(let i=0;i<shops.length;i++){
+      const s=shops[i];
+      if(p.x>=s[0] && p.x<=s[0]+s[2] && p.y>=s[1] && p.y<=s[1]+78){
+        lvFx.push({kind:'star',x:s[0]+s[2]/2,y:s[1]+42,t0:performance.now()});
+        lvToast={text:'店里有人在招呼客人',x:s[0]+s[2]/2,y:s[1]+18,t0:performance.now()};
+        return true;
+      }
+    }
+    if(p.x>240 && p.x<320 && p.y>120 && p.y<270){
+      lvFx.push({kind:'puff',x:p.x,y:p.y,t0:performance.now()});
+      lvToast={text:'烟囱冒着烟，工厂在开工',x:p.x,y:p.y,t0:performance.now()};
+      return true;
+    }
+    if(p.y>268){ lvFx.push({kind:'puff',x:p.x,y:p.y,t0:performance.now()}); return true; }
+    return false;
+  },
+  build(){
+    el('overlay').innerHTML='';    el('tools').innerHTML=
+      '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center">'+
+        '<div class="order" id="ordName" style="padding:8px 18px;font-size:16px;min-width:210px"></div>'+
+        '<button class="tool" id="btnB" style="background:#fff3d0">🚚 出口仓 · B</button>'+
+        '<button class="tool" id="btnNB" style="background:#e8f3ff">🏪 内需铺 · NB</button>'+
+        '<div style="font-size:13px;color:#fff0d0">第 <span id="qn">1</span> / 8 张</div>'+
+      '</div>';
+    el('btnB').onclick=()=>this.answer('B');
+    el('btnNB').onclick=()=>this.answer('NB');
+    this.showCard();
+    addAskBtn();
+  },
+  showCard(){
+    if(this.idx>=this.items.length) return;
+    const it=this.items[this.idx];
+    el('ordName').innerHTML=it.t+'<small>'+it.s+'</small>';
+    el('qn').textContent=this.idx+1;
+    el('btnB').disabled=false; el('btnNB').disabled=false;
+  },
+  answer(k){
+    if(this.locked) return;
+    const it=this.items[this.idx], ok=k===it.k;
+    el('btnB').disabled=true; el('btnNB').disabled=true;
+    hint('<span style="color:'+(ok?'#a9f0a9':'#ffb3ab')+'">'+
+      (ok?'✔ 正确。':'✕ 该放'+(it.k==='B'?'「出口仓 B」':'「内需铺 NB」')+'。')+'</span> '+it.why);
+    if(ok) this.right++; else this.wrongs.push(it);
+    if(it.k==='B') this.B++; else this.NB++;
+    setTimeout(()=>{
+      if(this.run!==RUNID) return;
+      this.idx++;
+      if(this.idx>=this.items.length) this.finish(); else this.showCard();
+    }, ok?850:1900);
+  },
+  finish(){
+    this.locked=true;
+    const total=this.items.length;
+    const stars = this.right>=8?3:(this.right>=6?2:(this.right>=4?1:0));
+    const mult=(this.B+this.NB)/Math.max(1,this.B);
+    const d=[];
+    if(this.wrongs.length===0){
+      d.push({k:'ok',t:'8 张订单全部分对——你抓住了唯一的标准：<b>钱是不是从城市外来的</b>。'});
+    }else{
+      this.wrongs.forEach(w=>{
+        d.push({k:'bad',t:'<b>'+w.t+'（'+w.s+'）</b> 你放错了。正确是 '+(w.k==='B'?'出口仓 B':'内需铺 NB')+'。'+w.why});
+      });
+      d.push({k:'info',t:'<b>判断口诀：</b>问一句“这笔钱是从城外来的，还是在城里转圈？”从外来 → B；城里转 → NB。'});
+    }
+    d.push({k:'ok',t:'你这局的 B : NB = <b>'+this.B+' : '+this.NB+'</b>，乘数 ≈ <b>'+mult.toFixed(2)+'</b>。<br>也就是说每 1 个基本岗位能撑起约 '+mult.toFixed(2)+' 个总岗位——<b>B 越多，城市成长越快</b>。'});
+    if(stars>0){
+      G.stars[3]=Math.max(G.stars[3]||0,stars); G.maxDone=Math.max(G.maxDone,3); save();
+    }
+    showModal({
+      title:'第 3 季 · 讲评', stars:stars,
+      line:'答对 <b>'+this.right+' / '+total+'</b>　·　'+(stars===3?'一眼看穿':(stars>0?'基本掌握':'还需再练')),
+      diag:d,
+      card:'<b>基本活动 B</b>：产品输出到城市之外，把钱带进来 —— 城市的“发动机”。<br><b>非基本活动 NB</b>：只服务本市居民，钱在城内循环。<br>城市成长速度取决于 <b>B 的规模</b>，NB 是被 B 带起来的。',
+      btn: stars>0?'回到地图，前往第 4 季':'再试一次',
+      onNext: stars>0?null:()=>{ el('modal').classList.remove('on'); this.idx=0;this.right=0;this.wrongs=[];this.B=0;this.NB=0;this.locked=false; this.build(); }
+    });
+  },
+  draw(c,now){
+    // 分屏：左 = 城外方向（工厂 / 货车出城），右 = 城内（街市）
+    const W=720;
+    const g=c.createLinearGradient(0,0,0,268);
+    g.addColorStop(0,'#9fd3e8'); g.addColorStop(1,'#e6f0da');
+    c.fillStyle=g; c.fillRect(0,0,W,268);
+    for(let i=0;i<2;i++){
+      const cx=((now/90)+i*360)%940-100;
+      px(c,cx,36+i*26,62,12,'#ffffff'); px(c,cx+14,28+i*26,34,10,'#ffffff');
+    }
+    c.fillStyle='#b8cfae';
+    for(let x=-20;x<740;x+=36){ const h=42+Math.sin(x*0.02)*18; c.fillRect(x,268-h,36,h); }
+    // 左：工业区
+    px(c,0,268,354,172,'#b3b8be');
+    for(let y=276;y<440;y+=14) px(c,0,y,354,3,'#a6acb4');
+    // 厂房
+    px(c,36,188,206,80,'#8d95a3');
+    px(c,36,188,206,6,'#a6aeba');
+    for(let i=0;i<6;i++){
+      c.fillStyle='#6e7684';
+      c.beginPath();
+      c.moveTo(36+i*34,188); c.lineTo(53+i*34,164); c.lineTo(70+i*34,188);
+      c.closePath(); c.fill();
+    }
+    for(let i=0;i<4;i++) px(c,52+i*48,204,26,18,'#ffe08a');
+    // 烟囱与烟
+    px(c,272,146,22,124,'#6e7684'); px(c,267,142,32,8,'#8d95a3');
+    for(let i=0;i<5;i++){
+      const ph=((now/1500)+i*0.2)%1;
+      c.globalAlpha=(1-ph)*0.55;
+      px(c,274+Math.sin(ph*6)*10, 132-ph*92, 16+ph*20, 12+ph*14, '#eef2f5');
+    }
+    c.globalAlpha=1;
+    // 集装箱
+    px(c,110,238,42,30,'#c0504d'); px(c,156,244,36,24,'#3a86ff');
+    // 出城公路 + 货车
+    px(c,0,300,354,34,'#6d7278');
+    for(let x=8;x<350;x+=34) px(c,x,314,18,4,'#e8e2d0');
+    const tx=((now/38)%420);
+    px(c,340-tx,296,46,22,'#e2574c'); px(c,346-tx,284,26,14,'#ffd166');
+    px(c,344-tx,318,10,10,'#3a3a3a'); px(c,366-tx,318,10,10,'#3a3a3a');
+    // 右：街市
+    px(c,362,268,358,172,'#d9c9a3');
+    for(let y=276;y<440;y+=14) px(c,362,y,358,3,'#cbb98f');
+    const shops=[[374,192,82,'#c0504d'],[468,204,72,'#3a86ff'],[552,196,82,'#e8b04a'],[646,206,66,'#7a5aa8']];
+    shops.forEach(s=>{
+      const sx=s[0],sy=s[1],sw=s[2],col=s[3];
+      px(c,sx,sy,sw,78,'#f0dcc0');
+      px(c,sx,sy,sw,6,'#fbeeda');
+      for(let k=0;k<Math.floor(sw/12);k++) px(c,sx+k*12,sy+8,12,10, k%2?col:'#ffffff');
+      px(c,sx+9,sy+36,sw-18,26,'#8a5a2b');
+      px(c,sx+sw/2-6,sy+47,12,4,'#ffd166');
+    });
+    // 分界线
+    px(c,354,254,8,186,'#8a8f96');
+    // 两侧计数
+    c.font='bold 14px "Microsoft YaHei",sans-serif';
+    px(c,12,16,158,28,'rgba(40,26,12,.72)');
+    c.fillStyle='#ffe9c4'; c.textAlign='left';
+    c.fillText('出口 B × '+this.B, 22, 36);
+    px(c,550,16,158,28,'rgba(40,26,12,.72)');
+    c.fillStyle='#ffe9c4';
+    c.fillText('内需 NB × '+this.NB, 560, 36);
+    // 箭头提示
+    c.font='bold 12px "Microsoft YaHei",sans-serif';
+    c.fillStyle='rgba(40,26,12,.65)';
+    c.fillText('← 出城', 18, 60);
+    c.fillText('进城 ↑', 560, 60);
+  }
+};
+
+/* ==========================================================
+   第 4 季 · 城镇金字塔
+========================================================== */
+LEVELS[4]={
+  name:'城镇金字塔',
+  intro:'一个地区里，城市有大有小。它们到底排成什么样的队形？拖动滑块，让五个城镇的规模排成“标准队形”。',
+  notes:`
+<span class="tag">第 4 季 · 城市规模分布</span>
+<h3>位序—规模法则</h3>
+<div class="fx">log P<i>i</i> = log P₁ − q · log R<i>i</i></div>
+<ul><li>P<i>i</i>：第 i 位城市的人口；R<i>i</i>：位序</li>
+<li><b>q ≈ 1</b>：标准的位序—规模分布（捷夫定律）</li>
+<li><b>q &gt; 1</b>：首位城市过强，“一城独大”</li>
+<li><b>q &lt; 1</b>：规模过于平均，缺少增长极</li></ul>
+<h3>首位指数</h3>
+<div class="fx">首位指数 = P₁ / P₂</div>
+<ul><li>≈ 2 为正常；明显大于 2 说明首位度过高</li><li>首位城市过度膨胀会挤占中小城市的发展资源</li></ul>
+<h3>城市金字塔</h3>
+<ul><li>把城市按规模分级，级越小、城越多，堆成塔形</li>
+<li>塔形正常＝规模结构健康；头重脚轻＝首位度过高</li></ul>`,
+  setup(){
+    clearLvPointer();
+    lvCanvas.onpointerdown=e=>{ if(tryGrabPlayer(e)) return; if(tryDecor(e)) return; this.tapExtra(lvPoint(e)); };
+    this.vals=[180,42,19,9,4];
+    this.buildTools();
+    el('overlay').innerHTML='';
+    hint('拖动滑块：让五个白点尽量落在同一条直线上，且首位指数接近 2');
+  },
+  tapExtra(p){
+    // 点纸面：扬起一点铅笔屑；点到金字塔柱子则报数
+    const PX=470;
+    const order=this.vals.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v);
+    const maxv=Math.max(...this.vals);
+    for(let k=0;k<5;k++){
+      const o=order[k], w=40+(o.v/maxv)*150, y=70+k*48;
+      if(p.x>=PX && p.x<=PX+w && p.y>=y && p.y<=y+30){
+        lvFx.push({kind:'star',x:PX+w/2,y:y+15,t0:performance.now()});
+        lvToast={text:'第'+(k+1)+'位：'+o.v+' 万人',x:PX+w/2,y:y,t0:performance.now()};
+        return true;
+      }
+    }
+    if(p.y<380){
+      lvFx.push({kind:'puff',x:p.x,y:p.y,t0:performance.now()});
+      return true;
+    }
+    return false;
+  },
+  buildTools(){
+    const box=el('tools');
+    let html='<div style="width:100%;max-width:780px;display:flex;flex-direction:column;gap:5px">';
+    const names=['第 1 位 · 主城','第 2 位','第 3 位','第 4 位','第 5 位'];
+    for(let i=0;i<5;i++){
+      html+='<div class="srow"><span>'+names[i]+'</span>'+
+        '<input class="slider" type="range" min="2" max="260" step="1" value="'+this.vals[i]+'" data-i="'+i+'" id="sl'+i+'">'+
+        '<em id="sv'+i+'">'+this.vals[i]+' 万</em></div>';
+    }
+    html+='</div><button class="tool go" id="btnJ4">✔ 判定</button>'+
+          '<button class="tool" id="btnR4">↺ 复位</button>';
+    box.innerHTML=html;
+    for(let i=0;i<5;i++){
+      el('sl'+i).oninput=e=>{
+        this.vals[i]=+e.target.value;
+        el('sv'+i).textContent=this.vals[i]+' 万';
+      };
+    }
+    el('btnJ4').onclick=()=>this.check();
+    el('btnR4').onclick=()=>{ this.vals=[180,42,19,9,4]; this.buildTools(); };
+  },
+  fit(){
+    const xs=[],ys=[];
+    for(let i=0;i<5;i++){
+      xs.push(Math.log10(i+1));
+      ys.push(Math.log10(Math.max(1,this.vals[i])));
+    }
+    const n=5, sx=xs.reduce((a,b)=>a+b,0), sy=ys.reduce((a,b)=>a+b,0);
+    let sxy=0,sxx=0;
+    for(let i=0;i<n;i++){ sxy+=xs[i]*ys[i]; sxx+=xs[i]*xs[i]; }
+    const b=(n*sxy-sx*sy)/(n*sxx-sx*sx);
+    const a=(sy-b*sx)/n;
+    let ss=0,st=0; const my=sy/n;
+    for(let i=0;i<n;i++){ const p=a+b*xs[i]; ss+=(ys[i]-p)**2; st+=(ys[i]-my)**2; }
+    return {a,b,q:-b,r2: st?1-ss/st:0, xs, ys};
+  },
+  draw(c,now){
+    c.fillStyle='#f8e6bf'; c.fillRect(0,0,720,440);
+    // 网格纸
+    c.strokeStyle='rgba(200,162,107,.35)'; c.lineWidth=1;
+    for(let x=40;x<=700;x+=20){c.beginPath();c.moveTo(x,0);c.lineTo(x,440);c.stroke();}
+    for(let y=20;y<=420;y+=20){c.beginPath();c.moveTo(0,y);c.lineTo(720,y);c.stroke();}
+    const f=this.fit();
+    // 左：散点图
+    const X0=70,X1=420,Y0=340,Y1=60;
+    c.strokeStyle='#7a4a24'; c.lineWidth=3;
+    c.beginPath(); c.moveTo(X0,Y0); c.lineTo(X1+16,Y0); c.moveTo(X0,Y0); c.lineTo(X0,Y1); c.stroke();
+    c.fillStyle='#8a5a2b'; c.font='bold 12px "Microsoft YaHei",sans-serif';
+    c.fillText('位序 log R →',X1-70,Y0+26); 
+    c.save();c.translate(X0-26,Y1+70);c.rotate(-Math.PI/2);c.fillText('人口 log P →',0,0);c.restore();
+    const xmin=0, xmax=Math.log10(5)*1.02;
+    const ymin=Math.min(...f.ys)-0.18, ymax=Math.max(...f.ys)+0.18;
+    const MAPX=v=>X0+(v-xmin)/(xmax-xmin)*(X1-X0);
+    const MAPY=v=>Y0-(v-ymin)/(ymax-ymin)*(Y0-Y1);
+    // 参考线 q=1
+    c.setLineDash([6,6]); c.strokeStyle='rgba(80,140,80,.55)'; c.lineWidth=2;
+    c.beginPath();
+    const refA=f.ys[0], refB=-1;
+    c.moveTo(MAPX(xmin),MAPY(refA+refB*xmin)); c.lineTo(MAPX(xmax),MAPY(refA+refB*xmax)); c.stroke();
+    c.setLineDash([]);
+    // 拟合线
+    c.strokeStyle='#e2574c'; c.lineWidth=3;
+    c.beginPath(); c.moveTo(MAPX(xmin),MAPY(f.a+f.b*xmin)); c.lineTo(MAPX(xmax),MAPY(f.a+f.b*xmax)); c.stroke();
+    // 点
+    for(let i=0;i<5;i++){
+      const px1=MAPX(f.xs[i]), py1=MAPY(f.ys[i]);
+      c.fillStyle='#fff'; c.strokeStyle='#7a4a24'; c.lineWidth=3;
+      c.beginPath(); c.arc(px1,py1,7,0,6.283); c.fill(); c.stroke();
+      c.fillStyle='#4a3421'; c.font='bold 12px "Microsoft YaHei",sans-serif';
+      c.fillText('R'+(i+1), px1-10, py1-12);
+    }
+    // 数值
+    c.fillStyle='#4a3421'; c.font='bold 15px "Microsoft YaHei",sans-serif';
+    c.fillText('q = '+f.q.toFixed(2), X0+6, Y1-16);
+    c.font='bold 12px "Microsoft YaHei",sans-serif';
+    c.fillStyle= (f.q>=0.78&&f.q<=1.22)?'#2f8a35':'#c0392b';
+    c.fillText((f.q>=0.78&&f.q<=1.22)?'✔ 接近捷夫定律':'✕ 偏离标准队形', X0+6, Y1-1);
+    c.fillStyle='#8a5a2b'; c.font='bold 12px "Microsoft YaHei",sans-serif';
+    c.fillText('虚线 = q=1 的理想分布', X0+6, Y1+18);
+
+    // 右：金字塔
+    const PX=470;
+    c.fillStyle='#4a3421'; c.font='bold 14px "Microsoft YaHei",sans-serif';
+    c.fillText('城市金字塔', PX, 44);
+    const order=this.vals.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v);
+    const maxv=Math.max(...this.vals);
+    for(let k=0;k<5;k++){
+      const o=order[k], w=40+ (o.v/maxv)*150;
+      const y=70+k*48;
+      c.fillStyle=['#e2574c','#e8814a','#e8b04a','#8fbf5a','#5aa6c9'][k];
+      c.fillRect(PX, y, w, 30);
+      c.strokeStyle='#7a4a24'; c.lineWidth=2; c.strokeRect(PX, y, w, 30);
+      c.fillStyle='#4a3421'; c.font='bold 11px "Microsoft YaHei",sans-serif';
+      c.fillText('第'+(k+1)+'位  '+o.v+'万', PX+6, y+20);
+    }
+    c.fillStyle='#8a5a2b'; c.font='bold 12px "Microsoft YaHei",sans-serif';
+    c.fillText('首位指数 P₁/P₂ = '+(this.vals[0]/Math.max(1,this.vals[1])).toFixed(2), PX, 330);
+    c.fillText('（≈2 为正常）', PX, 350);
+  },
+  check(){
+    const f=this.fit();
+    const ok = f.q>=0.78 && f.q<=1.22 && this.vals[0]>this.vals[1] && this.vals[1]>this.vals[2];
+    const prim=(this.vals[0]/Math.max(1,this.vals[1]));
+    const d=[];
+    if(ok){
+      d.push({k:'ok',t:'q = <b>'+f.q.toFixed(2)+'</b>，白点基本落在一条直线上——这就是<b>位序—规模分布</b>，也叫捷夫定律。'});
+      d.push({k:'ok',t:'首位指数 P₁/P₂ = <b>'+prim.toFixed(2)+'</b>，接近 2，说明规模结构比较健康。'});
+      d.push({k:'info',t:'<b>为什么 q≈1 是标准：</b>log P 与 log R 成线性、斜率为 −1，意味着“第 2 位城市人口约为第 1 位的一半，第 3 位约为三分之一”。'});
+      G.stars[4]=Math.max(G.stars[4]||0,3); G.maxDone=Math.max(G.maxDone,4); save();
+      showModal({title:'第 4 季 · 讲评',stars:3,line:'q = <b>'+f.q.toFixed(2)+'</b>　·　首位指数 <b>'+prim.toFixed(2)+'</b>',
+        diag:d,
+        card:'<b>位序—规模法则：</b>log P<sub>i</sub> = log P₁ − q·log R<sub>i</sub>，q≈1 为理想。<br>q&gt;1 首位城市独大，q&lt;1 过于平均。<br><b>首位指数</b> = P₁/P₂，≈2 为正常。',
+        btn:'回到地图，前往第 5 季'});
+      return;
+    }
+    if(f.q>1.22){
+      d.push({k:'bad',t:'q = <b>'+f.q.toFixed(2)+'</b>，明显大于 1：你的<b>主城太大</b>、下面的城镇太小，形成“一城独大”。现实中会表现为：小城市人口流失、资源全被主城吸走。'});
+      d.push({k:'info',t:'<b>怎么改：</b>把第 1 位城镇调<b>小</b>，或者把第 2、3 位调<b>大</b>——让相邻两位的比值接近 2。'});
+    }else if(f.q<0.78){
+      d.push({k:'bad',t:'q = <b>'+f.q.toFixed(2)+'</b>，小于 1：五个城镇<b>太平均</b>，谁也长不大——缺少“增长极”，整个地区没有龙头。'});
+      d.push({k:'info',t:'<b>怎么改：</b>把第 1 位调<b>大</b>一些，让主城明显强于第二城。'});
+    }else{
+      d.push({k:'bad',t:'q 已接近 1，但<b>位序没排好</b>：第 2 位必须小于第 1 位、第 3 位小于第 2 位。'});
+      d.push({k:'info',t:'位序是按人口<b>从大到小</b>排的，R=1 就是人口最多的那座。'});
+    }
+    d.push({k:'info',t:'<b>检验方法：</b>看图上 5 个白点是否落在同一条斜线上，斜线越陡（q 越大）头部越重。'});
+    showModal({title:'第 4 季 · 讲评',stars:0,line:'q = <b>'+f.q.toFixed(2)+'</b>　还没有排成标准队形',diag:d,card:'先别急，问问老周也行。',btn:'问问老周怎么调'});
+    el('mNext').onclick=()=>{ el('modal').classList.remove('on'); say(LEVELS[4].hint,'clerk'); };
+  }
+};
+
+/* ==========================================================
+   第 5 季 · 道路与截流
+========================================================== */
+LEVELS[5]={
+  name:'道路与截流',
+  intro:'甲城和乙城本来走得很近。可要是在中间冒出一座商城，甲城的人就改去商城了——这叫“中介机会”。把它拖到刚刚好的位置试试。',
+  notes:`
+<span class="tag">第 5 季 · 空间相互作用</span>
+<h3>三种联系方式</h3>
+<ul><li><b>对流</b>：人、货物在两城之间往返流动</li>
+<li><b>传导</b>：资金、技术、信息的传递</li>
+<li><b>辐射</b>：中心城市的创新、观念向外扩散</li></ul>
+<h3>距离衰减</h3>
+<div class="fx">F = k · P₁P₂ / d²</div>
+<ul><li>距离越远，相互作用越弱；这叫<b>可运输性</b>（运费/时间成本）</li></ul>
+<h3>中介机会</h3>
+<div class="k">在两地之间出现一个<b>更近、更方便</b>的同类供给地，就会<b>截走</b>原本属于两地之间的流量。<br>
+它让“最近的一对”发生联系，而不是“最强的一对”。</div>
+<h3>记忆点</h3>
+<ul><li>相互作用的两个条件：<b>互补性</b> + <b>可运输性</b></li><li>再加一个干扰项：<b>中介机会</b></li></ul>`,
+  setup(){
+    clearLvPointer();
+    this.A={x:140,y:350,p:40}; this.B={x:600,y:110,p:30};
+    this.M={x:620,y:120,p:8};
+    this.drag=false; this.done=false;
+    lvCanvas.onpointerdown=e=>{
+      if(tryGrabPlayer(e)) return;
+      if(tryDecor(e)) return;
+      const p=this.at(e);
+      if(Math.hypot(p.x-this.M.x,p.y-this.M.y)<40){ this.drag=true; lvCanvas.setPointerCapture(e.pointerId); }
+    };
+    lvCanvas.onpointermove=e=>{
+      if(!this.drag) return;
+      const p=this.at(e);
+      this.M.x=Math.max(60,Math.min(660,p.x));
+      this.M.y=Math.max(60,Math.min(390,p.y));
+    };
+    lvCanvas.onpointerup=()=>{this.drag=false;};
+    lvCanvas.style.cursor='grab';
+    el('overlay').style.alignItems='flex-start';
+    el('overlay').style.justifyContent='flex-start';
+    this.panel();
+    el('tools').innerHTML='';
+    hint('拖动中间的商城 M：让甲城对外的联系有 40%~60% 被 M 截走');
+  },
+  at(e){
+    const r=lvCanvas.getBoundingClientRect();
+    return {x:(e.clientX-r.left)*LVW/r.width, y:(e.clientY-r.top)*LVH/r.height};
+  },
+  calc(){
+    const dAB=Math.hypot(this.A.x-this.B.x,this.A.y-this.B.y);
+    const dAM=Math.hypot(this.A.x-this.M.x,this.A.y-this.M.y);
+    const FAB=this.A.p*this.B.p/(dAB*dAB);
+    const FAM=this.A.p*this.M.p/(dAM*dAM);
+    return {FAB,FAM,dAB,dAM,share:FAM/(FAM+FAB)};
+  },
+  panel(){
+    el('overlay').innerHTML='<div class="shape" style="max-width:300px;padding:12px 14px">'+
+      '<div class="qtitle" style="font-size:14px">中介机会实验台</div>'+
+      '<div style="font-size:13px;line-height:1.9" id="mv"></div>'+
+      '<button class="btn sm" id="btnJ5" style="margin-top:8px">✔ 判定</button></div>';
+    el('btnJ5').onclick=()=>this.check();
+  },
+  draw(c,now){
+    const rnd=mulberry32(5);
+    for(let y=0;y<440;y+=20)for(let x=0;x<720;x+=20){
+      px(c,x,y,20,20, rnd()%7===0?'#74c04a':(rnd()%11===0?'#84d156':'#7ec850'));
+    }
+    // 河
+    c.fillStyle='#4a90d9';
+    for(let x=0;x<720;x+=10){
+      const y=210+Math.sin(x*0.013)*40;
+      c.fillRect(x,y,10,18);
+    }
+    const k=this.calc();
+    // 连线
+    const line=(a,b,flow,col)=>{
+      c.strokeStyle=col; c.lineWidth=2+flow*900;
+      c.globalAlpha=.55;
+      c.beginPath(); c.moveTo(a.x,a.y); c.lineTo(b.x,b.y); c.stroke();
+      c.globalAlpha=1;
+      // 流动的小方点
+      const n=5;
+      for(let i=0;i<n;i++){
+        const t=((now/1400)+i/n)%1;
+        const x=a.x+(b.x-a.x)*t, y=a.y+(b.y-a.y)*t;
+        px(c,x-3,y-3,6,6,col);
+      }
+    };
+    line(this.A,this.B,k.FAB,'#e2574c');
+    line(this.A,this.M,k.FAM,'#3a86ff');
+    // 城市
+    const city=(o,name,col)=>{
+      px(c,o.x-26,o.y-26,52,52,col);
+      px(c,o.x-22,o.y-22,44,20,'#f0dcc0');
+      px(c,o.x-26,o.y-30,52,10,'#c0504d');
+      c.fillStyle='#fff'; c.font='bold 13px "Microsoft YaHei",sans-serif'; c.textAlign='center';
+      c.fillText(name, o.x, o.y+4);
+      c.fillStyle='#fff'; c.font='bold 10px "Microsoft YaHei",sans-serif';
+      c.fillText(o.p+'万', o.x, o.y+44);
+      c.textAlign='left';
+    };
+    city(this.A,'甲城','#7a4a24');
+    city(this.B,'乙城','#7a4a24');
+    city(this.M,'商城','#c98b4b');
+    // 提示
+    px(c,this.M.x-34,this.M.y-46,68,16,'rgba(40,26,12,.8)');
+    c.fillStyle='#ffe9c4'; c.font='bold 10px "Microsoft YaHei",sans-serif'; c.textAlign='center';
+    c.fillText('← 拖动我', this.M.x, this.M.y-34);
+    c.textAlign='left';
+    el('mv').innerHTML=
+      '甲↔乙 作用力：<b>'+k.FAB.toFixed(4)+'</b><br>'+
+      '甲↔商 作用力：<b>'+k.FAM.toFixed(4)+'</b><br>'+
+      '被截流比例：<b style="color:'+(k.share>=0.4&&k.share<=0.6?'#2f8a35':'#c0392b')+'">'+(k.share*100).toFixed(0)+'%</b><br>'+
+      '目标：40% ~ 60%';
+  },
+  check(){
+    const k=this.calc();
+    const pass = k.share>=0.40 && k.share<=0.60;
+    const d=[];
+    if(pass){
+      d.push({k:'ok',t:'截流比例 <b>'+(k.share*100).toFixed(0)+'%</b>——中介机会成立：甲城的对外联系一半给了乙城，一半被商城截走。'});
+      d.push({k:'ok',t:'<b>为什么：</b>相互作用力 F = k·P₁P₂/d²。商城离甲城更近，d 小得多，d² 一变，力就迅速变大。'});
+      d.push({k:'info',t:'现实中：县城开了个大型商场，周边乡镇的人就不去市区了——这就是<b>中介机会</b>在起作用。'});
+      G.stars[5]=Math.max(G.stars[5]||0,3); G.maxDone=Math.max(G.maxDone,5); save();
+      showModal({title:'第 5 季 · 讲评',stars:3,line:'截流比例 <b>'+(k.share*100).toFixed(0)+'%</b>　实验室成功',
+        diag:d,
+        card:'<b>空间相互作用</b>的条件：互补性 + 可运输性；<br><b>距离衰减</b>：F ∝ 1/d²；<br><b>中介机会</b>：中间出现更近的同类供给地，会把流量截走。',
+        btn:'回到地图，前往第 6 季'});
+      return;
+    }
+    if(k.share<0.40){
+      d.push({k:'bad',t:'截流比例只有 <b>'+(k.share*100).toFixed(0)+'%</b>，太小了：商城离甲城太远，f 值太小，甲城的人还是跑乙城。'});
+      d.push({k:'info',t:'<b>为什么：</b>F ∝ 1/d²，距离翻一倍，作用力只剩 1/4。所以商城要往甲城方向挪。'});
+      d.push({k:'info',t:'<b>怎么改：</b>把商城 M 拖到离甲城更近的位置（但别贴上去）。'});
+    }else{
+      d.push({k:'bad',t:'截流比例高达 <b>'+(k.share*100).toFixed(0)+'%</b>，说明商城几乎贴在甲城门口了——那不叫“中介”，叫“同一座城”。'});
+      d.push({k:'info',t:'<b>中介机会的定义：</b>它必须在<b>两地之间</b>，既比乙城近、又不是甲城本身。'});
+      d.push({k:'info',t:'<b>怎么改：</b>把 M 往外挪一点，让比例落回 40%~60%。'});
+    }
+    showModal({title:'第 5 季 · 讲评',stars:0,line:'截流比例 <b>'+(k.share*100).toFixed(0)+'%</b>　不在目标区间',diag:d,card:'拿不准就问问阿强。',btn:'问问阿强怎么拖'});
+    el('mNext').onclick=()=>{ el('modal').classList.remove('on'); say(LEVELS[5].hint,'driver'); };
+  }
+};
+
+/* ==========================================================
+   第 6 季 · 六边形棋盘
+========================================================== */
+function hexCenter(q,r,S){ return {x:360+1.5*S*q, y:220+S*Math.sqrt(3)*(r+q/2)}; }
+function hexCorners(cx,cy,S){
+  const pts=[];
+  for(let i=0;i<6;i++){ const a=Math.PI/180*(60*i); pts.push([cx+S*Math.cos(a), cy+S*Math.sin(a)]); }
+  return pts;
+}
+function hexDist(a,b){
+  const A=[a[0],-a[0]-a[1],a[1]], B=[b[0],-b[0]-b[1],b[1]];
+  return Math.max(Math.abs(A[0]-B[0]),Math.abs(A[1]-B[1]),Math.abs(A[2]-B[2]));
+}
+LEVELS[6]={
+  name:'六边形棋盘',
+  intro:'服务是有“射程”的。正六边形是平面上最省距离的覆盖方式——这就是中心地理论的图形密码。把教堂摆到合适的位置，让每个村子都被服务到。',
+  notes:`
+<span class="tag">第 6 季 · 中心地理论</span>
+<h3>克里斯塔勒的中心地理论</h3>
+<ul><li>中心地提供商品与服务，服务范围有上限（射程）</li>
+<li>同类中心地之间的最佳排列是<b>正六边形</b>——无空隙、无重叠</li></ul>
+<h3>三种组织原则（K 值）</h3>
+<ul><li><b>K=3</b> 市场原则：1 个高级中心地管 3 个次级</li>
+<li><b>K=4</b> 交通原则：沿交通线布局，1 管 4</li>
+<li><b>K=7</b> 行政原则：1 管 7，便于行政管理</li></ul>
+<h3>生长极与空间扩散</h3>
+<div class="k"><b>生长极</b>：把资源集中投放，先让一个点“长起来”。<br>
+<b>扩散方式：</b><br>
+① 传染扩散——像水波，一圈圈往外推<br>
+② 等级扩散——沿城市等级跳，先到大城市<br>
+③ 重新区位扩散——整体搬迁到新地方</div>`,
+  setup(){
+    clearLvPointer();
+    this.S=32; this.centers=[]; this.maxC=6; this.hist=[];
+    const all=[];
+    for(let q=-3;q<=3;q++)for(let r=-3;r<=3;r++){ if(Math.abs(q+r)<=3) all.push([q,r]); }
+    this.hexes=all;
+    const ang=h=>{ const cc=hexCenter(h[0],h[1],this.S); return Math.atan2(cc.y-220,cc.x-360); };
+    const ring=n=>all.filter(h=>hexDist(h,[0,0])===n).sort((a,b)=>ang(a)-ang(b));
+    const spread=(arr,n)=>{ const out=[]; for(let i=0;i<n;i++) out.push(arr[Math.round(i*arr.length/n)%arr.length]); return out; };
+    this.demand=spread(ring(3),7).concat(spread(ring(2),5));
+    this.found=new Set();
+    this.pulse=null;
+    lvCanvas.onpointerdown=e=>{ if(tryGrabPlayer(e)) return; if(tryDecor(e)) return; this.click(e); };
+    lvCanvas.style.cursor='pointer';
+    el('overlay').innerHTML='';
+    el('tools').innerHTML=''+
+      '<button class="tool" id="btnK3">K = 3（市场）</button>'+
+      '<button class="tool" id="btnK7">K = 7（行政）</button>'+
+      '<button class="tool go" id="btnJ6">✔ 判定</button>'+
+      '<button class="tool" id="btnU6">↶ 撤销</button>'+
+      '<button class="tool" id="btnR6">↺ 清空</button>'+
+      '<button class="tool" id="btnP6">⚡ 演示增长极扩散</button>';
+    this.K=3;
+    el('btnK3').onclick=()=>{this.K=3;hint('市场原则 K=3：一个高级中心地服务 3 个次级中心地');};
+    el('btnK7').onclick=()=>{this.K=7;hint('行政原则 K=7：一个高级中心地管 7 个下级，边界不重叠');};
+    el('btnJ6').onclick=()=>this.check();
+    el('btnU6').onclick=()=>this.undo();
+    el('btnR6').onclick=()=>{ this.hist.push(this.centers.map(c=>[c[0],c[1]])); this.centers=[]; this.found.clear(); this.pulse=null; hint('已清空——可撤销'); };
+    el('btnP6').onclick=()=>{ this.pulse={t:0,x:360,y:220}; };
+    hint('点击六边形放置中心地（最多 6 个），让 12 个村子都被覆盖到');
+  },
+  pick(e){
+    const r=lvCanvas.getBoundingClientRect();
+    const x=(e.clientX-r.left)*LVW/r.width, y=(e.clientY-r.top)*LVH/r.height;
+    let best=null,bd=1e9;
+    this.hexes.forEach(h=>{
+      const c=hexCenter(h[0],h[1],this.S);
+      const d=Math.hypot(c.x-x,c.y-y);
+      if(d<bd){bd=d;best=h;}
+    });
+    return bd<this.S?best:null;
+  },
+  click(e){
+    const h=this.pick(e); if(!h) return;
+    const idx=this.centers.findIndex(c=>c[0]===h[0]&&c[1]===h[1]);
+    if(idx>=0){ this.hist.push(this.centers.map(c=>[c[0],c[1]])); this.centers.splice(idx,1); }
+    else {
+      if(this.centers.length>=this.maxC){ hint('最多 '+this.maxC+' 个中心地——先取消一个再放'); return; }
+      this.hist.push(this.centers.map(c=>[c[0],c[1]]));
+      this.centers.push(h);
+    }
+  },
+  undo(){
+    if(!this.hist.length){ hint('已经没有可撤销的操作了'); return; }
+    this.centers=this.hist.pop();
+    hint('已撤销一步（也可以按 Ctrl+Z）');
+  },
+  draw(c,now){
+    c.fillStyle='#6fb84a'; c.fillRect(0,0,720,440);
+    // 六边形
+    this.hexes.forEach(h=>{
+      const ct=hexCenter(h[0],h[1],this.S);
+      const pts=hexCorners(ct.x,ct.y,this.S-1);
+      let covered=false, isC=false;
+      this.centers.forEach(ce=>{ if(hexDist(ce,h)<=1) covered=true; if(ce[0]===h[0]&&ce[1]===h[1]) isC=true; });
+      c.beginPath(); pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])); c.closePath();
+      c.fillStyle = covered ? 'rgba(255,240,180,.55)' : 'rgba(255,255,255,.12)';
+      c.fill();
+      c.strokeStyle='rgba(70,110,50,.55)'; c.lineWidth=2; c.stroke();
+      if(isC){
+        c.fillStyle='#c98b4b'; c.beginPath();
+        c.arc(ct.x,ct.y,this.S*0.52,0,6.283); c.fill();
+        c.strokeStyle='#7a4a24'; c.lineWidth=3; c.stroke();
+        // 教堂十字
+        c.fillStyle='#fff'; c.fillRect(ct.x-3,ct.y-14,6,22); c.fillRect(ct.x-11,ct.y-6,22,6);
+      }
+    });
+    // 需求点
+    this.demand.forEach(h=>{
+      const ct=hexCenter(h[0],h[1],this.S);
+      let covered=false;
+      this.centers.forEach(ce=>{ if(hexDist(ce,h)<=1) covered=true; });
+      if(covered){
+        c.fillStyle='#2f8a35'; c.beginPath(); c.arc(ct.x,ct.y,8,0,6.283); c.fill();
+        c.strokeStyle='#fff'; c.lineWidth=2; c.stroke();
+      }else{
+        c.fillStyle='#fff'; c.beginPath(); c.arc(ct.x,ct.y,9,0,6.283); c.fill();
+        c.strokeStyle='#c0392b'; c.lineWidth=3; c.stroke();
+        c.strokeStyle='#c0392b'; c.lineWidth=3;
+        c.beginPath(); c.moveTo(ct.x-5,ct.y-5); c.lineTo(ct.x+5,ct.y+5);
+        c.moveTo(ct.x+5,ct.y-5); c.lineTo(ct.x-5,ct.y+5); c.stroke();
+      }
+    });
+    // 增长极扩散
+    if(this.pulse){
+      this.pulse.t=(now/1000)%3;
+      for(let i=0;i<3;i++){
+        const t=((this.pulse.t+i*1)%3)/3;
+        c.beginPath(); c.arc(this.pulse.x,this.pulse.y,t*260,0,6.283);
+        c.strokeStyle='rgba(255,207,92,'+(1-t)*0.9+')'; c.lineWidth=6; c.stroke();
+      }
+      px(c,this.pulse.x-16,this.pulse.y-16,32,32,'#ffd166');
+      c.fillStyle='#7a4a24'; c.font='bold 11px "Microsoft YaHei",sans-serif'; c.textAlign='center';
+      c.fillText('增长极',this.pulse.x,this.pulse.y+4); c.textAlign='left';
+    }
+    // 计数
+    c.fillStyle='rgba(40,26,12,.82)'; c.fillRect(10,10,220,30);
+    c.fillStyle='#ffe9c4'; c.font='bold 13px "Microsoft YaHei",sans-serif';
+    c.fillText('中心地 '+this.centers.length+' / '+this.maxC+'　　未覆盖村子 '+this.demand.filter(h=>!this.centers.some(ce=>hexDist(ce,h)<=1)).length+' / 12', 20, 30);
+  },
+  check(){
+    const miss=this.demand.filter(h=>!this.centers.some(ce=>hexDist(ce,h)<=1));
+    const d=[];
+    if(miss.length===0 && this.centers.length<=this.maxC){
+      d.push({k:'ok',t:'用 <b>'+this.centers.length+'</b> 个中心地覆盖了全部 12 个村子——这就是中心地理论要解决的“<b>最优服务布局</b>”。'});
+      d.push({k:'ok',t:'<b>为什么是六边形：</b>圆形的射程会留下空隙，正方形会重叠浪费，正六边形既不重叠也不留空，是平面上最“省”的划分。'});
+      d.push({k:'info',t:'K 值决定层级：K=3 市场原则（1 个高级管 3 个次级）、K=4 交通原则、K=7 行政原则。'});
+      G.stars[6]=Math.max(G.stars[6]||0,3); G.maxDone=Math.max(G.maxDone,6); save();
+      showModal({title:'第 6 季 · 讲评',stars:3,line:'12 / 12 全覆盖　·　用了 <b>'+this.centers.length+'</b> 个中心地',
+        diag:d,
+        card:'<b>中心地理论：</b>服务有射程，同类中心地的最优排列是正六边形。<br><b>K 值</b>：3 市场 / 4 交通 / 7 行政。<br><b>扩散</b>：传染（水波）、等级（跳级）、重新区位（搬迁）。',
+        btn:'回到地图，前往第 7 季'});
+      return;
+    }
+    if(miss.length>0){
+      d.push({k:'bad',t:'还有 <b>'+miss.length+'</b> 个村子被漏掉了（图上打红叉的）。一个中心地只能服务它自己和周围一圈（半径 1 格），再远就管不到了。'});
+      d.push({k:'info',t:'<b>怎么改：</b>把漏掉村子附近的中心地往那个方向挪，或者在空缺处再放一个（上限 5 个）。'});
+    }else{
+      d.push({k:'bad',t:'覆盖全了，但你用了 <b>'+this.centers.length+'</b> 个中心地——太多了，服务范围重叠意味着<b>浪费资源</b>。'});
+      d.push({k:'info',t:'<b>怎么改：</b>把相邻的几个合并成一个，看能不能仍然全部覆盖。'});
+    }
+    d.push({k:'info',t:'<b>正确思路：</b>六边形无空隙无重叠。中心地应放在 6 个村子的“重心”上，而不是每个村子都放一个。'});
+    showModal({title:'第 6 季 · 讲评',stars:0,line:'未覆盖 <b>'+miss.length+'</b> 个村子',diag:d,card:'让陈老师帮你看看布局。',btn:'问问陈老师'});
+    el('mNext').onclick=()=>{ el('modal').classList.remove('on'); say(LEVELS[6].hint,'teacher'); };
+  }
+};
+
+/* ==========================================================
+   第 7 季 · 两个世界
+========================================================== */
+LEVELS[7]={
+  name:'两个世界',
+  intro:'左边是村，右边是城。它们看上去是两个世界——找出五处不一样的地方，然后替这块土地做一个选择。',
+  notes:`
+<span class="tag">第 7 季 · 城乡差异</span>
+<h3>五个维度的差别</h3>
+<ul>
+<li><b>人口规模</b>：村小城大（数量级差别）</li>
+<li><b>产业结构</b>：村以第一产业为主，城以二、三产业为主</li>
+<li><b>职能</b>：村以居住与农业生产为主；城是行政、商业、服务中心</li>
+<li><b>景观</b>：村低矮分散、贴近自然；城高楼密集、人工化</li>
+<li><b>人口密度</b>：村稀城密（可差几十倍）</li>
+</ul>
+<div class="k"><b>本质：</b>城乡差异不只是“穷富”差别，而是<b>产业结构与空间组织方式</b>的差别。<br>
+所以乡村振兴的关键，是<b>产业</b>，不是刷墙。</div>
+<h3>两条路</h3>
+<ul><li><b>乡村振兴</b>：改善生产条件、发展特色产业，让人留在本地</li>
+<li><b>就地城镇化</b>：完善公共服务，让农民就地过上城镇生活</li></ul>`,
+  setup(){
+    clearLvPointer();
+    this.found=new Set(); this.done=false;
+    this.hot=[
+      {id:0,x:30,y:300,w:120,h:70, txt:'<b>人口规模</b>：村里只有几户人家，常住一两百人；城里动辄几十万人。'},
+      {id:1,x:70,y:120,w:130,h:120, txt:'<b>产业结构</b>：农村以第一产业（耕地、林地）为主；城市以二、三产业为主。'},
+      {id:2,x:400,y:110,w:150,h:150, txt:'<b>景观</b>：农村是 1–3 层自建房、绿树环绕；城市是高楼密集、高度人工化。'},
+      {id:3,x:420,y:300,w:130,h:90, txt:'<b>职能</b>：城市是区域的行政、商业、服务中心；村庄职能单一。'},
+      {id:4,x:230,y:330,w:110,h:70, txt:'<b>人口密度</b>：乡村人口密度低、聚落分散；城市人口高度密集。'}
+    ];
+    lvCanvas.onpointerdown=e=>{ if(tryGrabPlayer(e)) return; if(tryDecor(e)) return; this.click(e); };
+    lvCanvas.style.cursor='pointer';
+    el('overlay').innerHTML='<div class="shape" style="position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:8px 14px;font-size:13px">'+
+      '已找到 <b id="cnt7">0</b> / 5 处差异 · 点击左右两幅图里的可疑区域</div>';
+    el('overlay').style.alignItems='flex-start';
+    el('tools').innerHTML='';
+    hint('村与城，五个维度的差别藏在画面里');
+  },
+  click(e){
+    if(this.done) return;
+    const r=lvCanvas.getBoundingClientRect();
+    const x=(e.clientX-r.left)*LVW/r.width, y=(e.clientY-r.top)*LVH/r.height;
+    let hit=null;
+    this.hot.forEach(h=>{ if(x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h) hit=h; });
+    if(!hit){ return; }
+    if(this.found.has(hit.id)) return;
+    this.found.add(hit.id);
+    el('cnt7').textContent=this.found.size;
+    say(hit.txt.replace(/<[^>]+>/g,''));
+    if(this.found.size===5){
+      this.done=true;
+      setTimeout(()=>this.choose(),700);
+    }
+  },
+  draw(c,now){
+    // 左：村
+    for(let y=0;y<440;y+=20)for(let x=0;x<350;x+=20){
+      const s=(x*7+y*13)%999;
+      px(c,x,y,20,20, s%7===0?'#74c04a':(s%11===0?'#84d156':'#7ec850'));
+    }
+    // 村：田 + 小房
+    for(let i=0;i<4;i++) tileField(c,10+i*40,250,40,i);
+    tileHouse(c,90,160,48,11); tileHouse(c,150,190,44,22); tileHouse(c,40,330,48,33);
+    tileTree(c,230,150,44,44); tileTree(c,20,120,40,55); tileTree(c,200,330,40,66);
+    drawPerson(c,120,300,2,'down');
+    drawPerson(c,270,280,2,'down');
+    c.fillStyle='rgba(40,26,12,.75)'; c.fillRect(10,10,120,28);
+    c.fillStyle='#ffe9c4'; c.font='bold 14px "Microsoft YaHei",sans-serif'; c.fillText('乡 村',24,30);
+
+    // 右：城
+    for(let y=0;y<440;y+=20)for(let x=360;x<720;x+=20){
+      px(c,x,y,20,20, ((x*3+y*5)%17===0)?'#9aa1a8':'#b3b8be');
+    }
+    // 马路
+    px(c,360,360,360,40,'#6d7278'); px(c,360,376,360,6,'#e8e2d0');
+    // 高楼
+    const bs=[[390,150,60,190,'#8d95a3'],[460,90,70,250,'#7c8492'],[545,170,60,170,'#959dab'],[615,120,70,220,'#868e9c']];
+    bs.forEach(b=>{
+      px(c,b[0],b[1],b[2],b[3],b[4]);
+      for(let wy=b[1]+12; wy<b[1]+b[3]-14; wy+=22)
+        for(let wx=b[0]+10; wx<b[0]+b[2]-10; wx+=18)
+          px(c,wx,wy,9,10, ((wx+wy)%3===0)?'#ffe08a':'#5e6673');
+      px(c,b[0],b[1],b[2],6,'#6e7684');
+    });
+    // 汽车
+    const cx=400+((now/22)%280);
+    px(c,cx,368,26,12,'#e2574c'); px(c,cx+4,364,16,6,'#ffd166');
+    c.fillStyle='rgba(40,26,12,.75)'; c.fillRect(590,10,120,28);
+    c.fillStyle='#ffe9c4'; c.font='bold 14px "Microsoft YaHei",sans-serif'; c.fillText('城 市',604,30);
+
+    // 已找到的高亮
+    this.hot.forEach(h=>{
+      if(this.found.has(h.id)){
+        c.strokeStyle='#ffcf5c'; c.lineWidth=4; c.setLineDash([8,6]);
+        c.strokeRect(h.x,h.y,h.w,h.h); c.setLineDash([]);
+        c.fillStyle='rgba(255,207,92,.18)'; c.fillRect(h.x,h.y,h.w,h.h);
+      }
+    });
+  },
+  choose(){
+    const d=[
+      {k:'ok',t:'你找齐了五处差异：人口规模、产业结构、职能、景观、人口密度。'},
+      {k:'info',t:'<b>注意：</b>这五条是“现象”。背后真正的原因是<b>产业</b>——一产分散、二产三产集聚，于是人、钱、设施都往城里走。'}
+    ];
+    showModal({title:'第 7 季 · 讲评',stars:3,line:'五处差异全部找到',diag:d,
+      card:'城乡差异 = 人口规模 + 产业结构 + 职能 + 景观 + 人口密度 的系统性差别。<br>根源在产业，不在“人懒”。',
+      btn:'替这块土地做个选择',onNext:()=>{
+        el('modal').classList.remove('on');
+        this.ending();
+      }});
+  },
+  ending(){
+    el('overlay').innerHTML='<div class="shape" style="max-width:520px;padding:18px"><div class="center">'+
+      '<div class="qtitle" style="font-size:16px">最后一件事：这块土地往哪走？</div>'+
+      '<button class="btn" id="endA" style="width:100%">A. 乡村振兴 —— 把产业留在村里</button>'+
+      '<button class="btn ghost" id="endB" style="width:100%">B. 就地城镇化 —— 让村民在本地过上城镇生活</button>'+
+      '</div></div>';
+    el('endA').onclick=()=>this.finish('A');
+    el('endB').onclick=()=>this.finish('B');
+  },
+  finish(which){
+    G.stars[7]=Math.max(G.stars[7]||0,3); G.maxDone=Math.max(G.maxDone,7); save();
+    const d=[];
+    if(which==='A'){
+      d.push({k:'ok',t:'<b>乡村振兴：</b>改善农田水利与道路，发展特色种养与乡村旅游，让产业和人留在本地。'});
+      d.push({k:'info',t:'优点是保住乡村的生态与文化价值；难点是要有<b>能赚钱的特色产业</b>，否则人还是会走。'});
+    }else{
+      d.push({k:'ok',t:'<b>就地城镇化：</b>不搬迁，但把学校、医院、公交、污水管网补齐，让村民就地享受城镇生活。'});
+      d.push({k:'info',t:'优点是成本远低于进城买房；难点是需要持续的财政投入与产业支撑。'});
+    }
+    d.push({k:'info',t:'<b>其实不必二选一：</b>现实中常见的是“<b>城乡融合</b>”——以城带乡、以工促农，让要素在城乡之间双向流动。'});
+    const total=Object.values(G.stars).reduce((a,b)=>a+b,0);
+    showModal({title:'七季通关',stars:3,
+      line:'你一共获得 <b>'+total+' / 21</b> 颗星',
+      diag:d,
+      card:'<b>城市地理学七问：</b><br>它是城吗？（概念）→ 它怎么长大？（城市化）→ 靠什么活？（职能）→ 在队里排第几？（规模分布）→ 城与城怎么联系？（相互作用）→ 空间怎么组织？（中心地·扩散）→ 城乡差在哪？（城乡关系）',
+      btn:'查看我的城市名片',onNext:()=>{el('modal').classList.remove('on');this.card();}});
+  },
+  card(){
+    const t=totalStars(), tier=tierOf(t);
+    const name=['青禾村','溪口镇','望舒城','云阳新城','云阳都市'][tier.idx];
+    showModal({title:'我的城市名片',stars:Math.min(3,Math.max(1,Math.round(t/7))),
+      line:'<div style="font-size:20px;letter-spacing:.2em;color:#8a5a2b;margin:6px 0">'+name+'</div>'+
+           '七季总得分 <b>'+t+' / 21</b>　·　评级 <b>'+tier.name+'</b><br>'+
+           '奖金 <b style="color:#c0392b">¥'+tier.pay.toLocaleString()+'</b>',
+      diag:[{k:'ok',t:'<b>结局：</b>'+tier.end},
+            {k:'info',t:'<b>得分：</b>'+scoreBreakdown()},
+            {k:'info',t:'截图保存这张名片，就是你的结课纪念。'}],
+      card:'城市地理学：研究城市的发生、发展、空间结构与城市之间相互关系的学科。',
+      btn:'回到地图',onNext:()=>{el('modal').classList.remove('on');goWorld(6);}});
+  }
+};
+
+/* ==========================================================
+   关卡 × NPC / 玩家位置 / 提示语
+========================================================== */
+const LV_META={
+  1:{ npc:'chief', helper:'survey', pos:[24,362],
+      props:[{kind:'well',x:676,y:96}],
+      decor:[
+        {x:100,y:60,r:72,kind:'water',msg:'水面不算建成区，别往这儿画'},
+        {x:676,y:82,r:26,kind:'water',msg:'井水很凉，镇上人都来这儿打水'}
+      ],
+      hint:'小林：先找镇子的边界——从最外面那栋房子起笔，遇到农田、水面、空地就断开。沿路的零散村落不算，但城郊连片的住宅要算。' },
+  2:{ npc:'chief', helper:'survey', pos:[664,368],
+      props:[{kind:'well',x:104,y:364}],
+      decor:[
+        {x:34,y:330,r:26,kind:'leaf',msg:'树叶哗啦啦，有只鸟飞走了'},
+        {x:104,y:348,r:26,kind:'water',msg:'井水很凉——村子的水源就在这儿'}
+      ],
+      hint:'小林：量城市化“水平”只看三样——城镇人口占比、城镇建设用地占比、非农产值占比。“人均绿地”“人均收入”量的是质量和生活水平，不是城市化水平。' },
+  3:{ npc:'merchant', helper:'merchant', pos:[600,404],
+      props:[],
+      decor:[
+        {x:131,y:246,r:26,kind:'puff',msg:'集装箱里装着要运出城的货'},
+        {x:290,y:186,r:26,kind:'puff',msg:'烟囱冒烟，工厂正在开工'},
+        {x:592,y:250,r:26,kind:'star',msg:'街市的小店——服务的是本地居民'}
+      ],
+      hint:'王婶：你就问一句——这笔钱是从镇外来，还是镇上人自己花的？从外来的是 B（出口仓），镇上转的是 NB（内需铺）。' },
+  4:{ npc:'clerk', helper:'clerk', pos:[648,368],
+      props:[{kind:'cup',x:60,y:120},{kind:'pencil',x:28,y:406}],
+      decor:[
+        {x:60,y:106,r:26,kind:'puff',msg:'咖啡还热着，慢慢调'},
+        {x:28,y:392,r:28,kind:'star',msg:'铅笔是画散点图的——先点后线'}
+      ],
+      hint:'老周：把主城调小一点，或者把第 2、3 位调大一点，让相邻两位大致成 2 倍关系，q 就回到 1 附近了。首位指数也该接近 2。' },
+  5:{ npc:'driver', helper:'driver', pos:[24,372],
+      decor:[
+        {x:360,y:180,r:58,kind:'water',msg:'河水从城边过——水运比陆运便宜，这就是“可运输性”'},
+        {x:140,y:350,r:34,kind:'puff',msg:'甲城 · 40 万人 · 主要输出农产品'},
+        {x:600,y:110,r:34,kind:'puff',msg:'乙城 · 30 万人 · 工商业中心'}
+      ],
+      hint:'阿强：F 跟距离的平方成反比。商城离甲城越近，截走的流量越多——但不能贴到甲城门口，那不叫中介机会，那叫同一座城。' },
+  6:{ npc:'teacher', helper:'teacher', pos:[24,378],
+      props:[{kind:'well',x:664,y:404}],
+      decor:[
+        {x:664,y:390,r:26,kind:'water',msg:'棋盘外的小水井，六边形排布管不到它'}
+      ],
+      hint:'陈老师：一个中心地只能管它自己和紧挨着的一圈，所以要么放在几个村子的中间，要么就浪费名额。先看哪几个村子最“孤单”。' },
+  7:{ npc:'youth', helper:'youth', pos:[315,250],
+      props:[{kind:'well',x:300,y:130}],
+      decor:[
+        {x:300,y:116,r:26,kind:'water',msg:'村口的老井，全村人都在这儿打水'},
+        {x:560,y:372,r:26,kind:'puff',msg:'小汽车按了声喇叭——城里人靠车通勤'}
+      ],
+      hint:'阿杰：村和城差在五个地方——人口规模、产业结构、职能、景观、人口密度。照着这五条在左右两幅图上找就行。' }
+};
+Object.keys(LV_META).forEach(k=>{ Object.assign(LEVELS[k], LV_META[k]); });
+
+</script>
+</body>
+</html>
